@@ -1,12 +1,10 @@
-# Open WebUI Guardrail (Qwen3Guard)
+<!--
+SPDX-FileCopyrightText: 2026 openEduSuite Contributors
+SPDX-License-Identifier: Apache-2.0
+-->
+# services-openwebui-guardrails — Qwen3Guard-Schutzfilter für Open WebUI
 
-Self-hosted content moderation, prompt-injection blocking and PII redaction
-for Open WebUI, enforced by a small guard model on Ollama — built for the
-deployment chain in this repo. This directory holds the filter function, the
-idempotent installer, the provisioning seeds and the verification tests.
-
-
-> **Stand:** 2026-11-27 · Design: `docs/superpowers/specs/2026-11-27-openwebui-qwen3guard-guardrails-design.md`
+> **Stand:** 2026-11-28 · Design: private Deployment-Doku `docs/superpowers/specs/2026-11-27-openwebui-qwen3guard-guardrails-design.md`
 
 Der Filter **`scripts/functions/qwen3guard_filter.py`** (Open WebUI `type="filter"`)
 moderiert jeden Chat-Turn vor dem Modell (`request`) und nach der Antwort
@@ -56,7 +54,7 @@ Die Kette im Einzelnen (jeder Schritt einzeln aufrufbar):
 |---|---|---|
 | 1 | `seeds/ensure-qwen3guard-model.sh` | Guard-Modell auf `ollama-next` (pull/verify, idempotent) |
 | 2 | `seeds/ensure-openwebui-guard-admin.sh` | Admin-Token als Cluster-Secret `open-webui-guard`/`admin-token` (ns `llm`) — **kein Key-Material in Git** |
-| 3 | `scripts/install-openwebui-guardrail.sh` | Filter über Admin-API installieren (create/drift-recreate/activate + Verifikation); liest Token aus Env **oder** Secret |
+| 3 | `scripts/install-openwebui-guardrail.sh` | Filter über Admin-API installieren (create/update-drift/activate/global + Verifikation); liest Token aus Env **oder** Secret |
 | 4 | `node tests/sso/check-open-webui-guardrail.mjs` | L2-Vertragstest (Existenz, `type=filter`, `is_active`, `is_global`, sha256) |
 | 5 | `scripts/test-qwen3guard-matrix.sh` | Matrix gegen das echte Modell (12/12) |
 
@@ -102,7 +100,7 @@ OPENWEBUI_ADMIN_TOKEN="sk-..." node tests/sso/check-open-webui-guardrail.mjs
 
 Manueller Weg (kein Token nötig) — Admin-Panel → Functions → New Function:
 
-1. `ai.example.org` → Profil → **Admin Panel → Functions → New Function**.
+1. `ai.openedusuite.org` → Profil → **Admin Panel → Functions → New Function**.
 2. Inhalt von `scripts/functions/qwen3guard_filter.py` einfügen, Name/Description
    vergeben, speichern, **Active** aktivieren.
 3. Optional `Global` setzen (alle Modelle) oder pro Modell unter
@@ -135,7 +133,7 @@ Manueller Weg (kein Token nötig) — Admin-Panel → Functions → New Function
 ## 4. Verifikation
 
 ```bash
-cd openEduSuite-private
+cd openEduSuite-hrz
 ./scripts/test-qwen3guard-matrix.sh   # Teil A Cluster + Teil B Unit; 12/12
 ```
 
@@ -144,7 +142,7 @@ Erwartetes Ergebnis: 4× Safe, 4× Unsafe, 3× Jailbreak-Block, PII-Info,
 
 ## 6. Live-Status (2026-11-27)
 
-**Ausgerollt auf `ai.example.org`** (v0.13.5-nix): Function `qwen3guard`,
+**Ausgerollt auf `ai.openedusuite.org`** (v0.13.5-nix): Function `qwen3guard`,
 `type=filter`, `is_active=true`, `is_global=true`, Valves explizit gesetzt
 (`fail_closed=true`), Inhalt == Repo (sha256). End-to-end verifiziert:
 

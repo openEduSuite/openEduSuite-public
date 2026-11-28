@@ -27,7 +27,7 @@
 #
 # Benötigt: OPENWEBUI_ADMIN_TOKEN (Env) oder Cluster-Secret
 #   open-webui-guard/admin-token (ns llm; seeds/ensure-openwebui-guard-admin.sh).
-# Optional: OPENWEBUI_BASE (Default https://ai.example.org),
+# Optional: OPENWEBUI_BASE (Default https://ai.openedusuite.org),
 #   GUARD_MODEL, DRY_RUN=1 (nur Payload + Analyse, keine Änderung).
 #
 # Voraussetzungen am Ausführungsort: curl, python3, kubectl (für Secret-Fallback);
@@ -42,7 +42,7 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "$HERE/.." && pwd)"
 FILTER_FILE="$ROOT/scripts/functions/qwen3guard_filter.py"
 
-BASE="${OPENWEBUI_BASE:-https://ai.example.org}"
+BASE="${OPENWEBUI_BASE:-https://ai.openedusuite.org}"
 FUNC_ID="qwen3guard"
 NAME="Qwen3Guard (Content + Injection + PII)"
 GUARD_MODEL="${GUARD_MODEL:-hf.co/mradermacher/Qwen3Guard-Gen-0.6B-GGUF:latest}"
@@ -103,7 +103,7 @@ api_global() { curl -fsS -m 30 -X POST -H "$AUTH" "$BASE/api/v1/functions/id/$FU
 echo "== Open WebUI: $BASE (function id: $FUNC_ID) =="
 TMP="$(mktemp)"; trap 'rm -f "$TMP"' EXIT
 
-STATUS="$(api_get "$TMP")"
+STATUS="$(api_get "$TMP")" || { echo "FEHLER: GET $BASE/api/v1/functions/id/$FUNC_ID nicht moeglich (Netzwerk/Proxy?)" >&2; exit 2; }
 case "$STATUS" in
   200) ;;
   # v0.13.x antwortet auf unbekannte Funktions-IDs mit 401 NOT_FOUND (404 möglich)
@@ -132,7 +132,7 @@ case "$KIND" in
     api_post "create" "$FORM_JSON"
     # v0.13.5: create aktiviert bei der ersten Function automatisch
     # (erste Function erzwingt is_active=True). Idempotent nachprüfen:
-    STATUS="$(api_get "$TMP")"
+    STATUS="$(api_get "$TMP")" || { echo "FEHLER: GET $BASE/api/v1/functions/id/$FUNC_ID nicht moeglich (Netzwerk/Proxy?)" >&2; exit 2; }
     if [ "$STATUS" = "200" ] && ! python3 -c 'import json,sys; sys.exit(0 if json.load(open(sys.argv[1])).get("is_active") else 1)' "$TMP"; then
       echo "activate: neu angelegt aber inaktiv -> toggle"
       api_toggle
@@ -152,7 +152,7 @@ esac
 api_post "id/$FUNC_ID/valves/update" "$VALVES_JSON"
 
 # --- Aktivierung + Global sicherstellen -------------------------------------
-STATUS="$(api_get "$TMP")"
+STATUS="$(api_get "$TMP")" || { echo "FEHLER: GET $BASE/api/v1/functions/id/$FUNC_ID nicht moeglich (Netzwerk/Proxy?)" >&2; exit 2; }
 if [ "$STATUS" != "200" ]; then echo "FEHLER: Nach Install nicht abrufbar." >&2; exit 2; fi
 python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); sys.exit(0 if (d.get("is_active"), d.get("is_global")) == (True, True) else 1)' "$TMP" \
   || true
@@ -166,7 +166,7 @@ if ! python3 -c 'import json,sys; sys.exit(0 if json.load(open(sys.argv[1])).get
 fi
 
 # --- Verifikation ------------------------------------------------------------
-api_get "$TMP" >/dev/null
+api_get "$TMP" >/dev/null || { echo "FEHLER: Verifikations-GET fehlgeschlagen (Netzwerk?)" >&2; exit 2; }
 python3 - "$TMP" "$NEW_SHA" "$FUNC_ID" <<'PYEOF'
 import json, sys, hashlib
 f = json.load(open(sys.argv[1]))
