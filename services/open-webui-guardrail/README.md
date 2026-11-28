@@ -4,7 +4,7 @@ SPDX-License-Identifier: Apache-2.0
 -->
 # services-openwebui-guardrails — Qwen3Guard-Schutzfilter für Open WebUI
 
-> **Stand:** 2026-11-28 · Design: Deployment-Doku (privates Repo) `docs/superpowers/specs/2026-11-27-openwebui-qwen3guard-guardrails-design.md`
+> **Stand:** 2026-11-28 · Design: private Deployment-Doku `docs/superpowers/specs/2026-11-27-openwebui-qwen3guard-guardrails-design.md`
 
 Der Filter **`scripts/functions/qwen3guard_filter.py`** (Open WebUI `type="filter"`)
 moderiert jeden Chat-Turn vor dem Modell (`request`) und nach der Antwort

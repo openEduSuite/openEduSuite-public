@@ -13,13 +13,15 @@ Layers
 ------
 1. Qwen3Guard-Gen-0.6B (on the in-cluster Ollama, CPU): verdict
    `Safety: Safe|Unsafe|Controversial` + `Categories: [...]` for
-   - input  (request hook, last user message)
+   - input  (request hook, last user message; guard runs on it)
    - output (outlet hook, last assistant message)
 2. Lightweight prompt-injection heuristics (input side): narrow marker set,
    complementary to Qwen3Guard's `Jailbreak` category.
 3. PII redaction (input side): e-mail/phone/IBAN/Matrikelnummer are replaced
-   by placeholders BEFORE the message reaches the model (Qwen3Guard alone
-   does NOT flag PII — verified 2026-11-27).
+   by placeholders BEFORE the message reaches the model — on ALL user
+   messages of the history, not just the last one (chat history is stored
+   raw in the WebUI DB and re-sent every turn; Qwen3Guard alone does NOT
+   flag PII — verified 2026-11-27).
 
 Block rules (configurable via valves)
 -------------------------------------
