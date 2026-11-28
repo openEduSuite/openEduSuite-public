@@ -24,7 +24,7 @@
 set -uo pipefail
 
 NS="${LLM_NS:-llm}"
-POD="ollama-next-0"
+POD="${LLM_POD:-ollama-next-0}"
 MODEL="hf.co/mradermacher/Qwen3Guard-Gen-0.6B-GGUF"
 CHECK_ONLY="${1:-}"
 

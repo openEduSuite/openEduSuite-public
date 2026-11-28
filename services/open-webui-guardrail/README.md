@@ -1,15 +1,10 @@
-<!--
-SPDX-FileCopyrightText: 2026 openEduSuite Contributors
-SPDX-License-Identifier: Apache-2.0
--->
 # Open WebUI Guardrail (Qwen3Guard)
 
 Self-hosted content moderation, prompt-injection blocking and PII redaction
 for Open WebUI, enforced by a small guard model on Ollama — built for the
-deployment chain in this repo (Keycloak/OIDC + Ollama + optional LiteLLM).
-This directory holds the filter function, the idempotent installer, the
-provisioning seeds and the verification tests. German working documentation
-below; the design rationale is published in the accompanying articles.
+deployment chain in this repo. This directory holds the filter function, the
+idempotent installer, the provisioning seeds and the verification tests.
+
 
 > **Stand:** 2026-11-27 · Design: `docs/superpowers/specs/2026-11-27-openwebui-qwen3guard-guardrails-design.md`
 
@@ -21,7 +16,7 @@ moderiert jeden Chat-Turn vor dem Modell (`request`) und nach der Antwort
 |---|---|---|
 | Content-Moderation | Qwen3Guard-Gen-0.6B auf `ollama-next` (CPU) | `Unsafe` → blockieren; `Controversial` → loggen |
 | Jailbreak/Prompt-Injection | Qwen3Guard-Kategorie `Jailbreak` + schmale Heuristik | blockieren (auch bei nur `Controversial`) |
-| PII | Heuristik (E-Mail, Telefon, IBAN, Matrikelnummer) | Redact zu `[EMAIL]`/`[PHONE]`/`[IBAN]`/`[MATRIKELNUMMER]` vor dem Modell-Call |
+| PII | Heuristik (E-Mail, Telefon, IBAN, Matrikelnummer) | Redact zu `[EMAIL]`/`[PHONE]`/`[IBAN]`/`[MATRIKELNUMMER]` — auf **allen** user-Messages des Verlaufs, nicht nur der letzten (Vor-Turns werden jeden Turn raw mitgeschickt) |
 
 **Wichtige verifizierte Fakten (2026-11-27, echtes Modell im Cluster):**
 - Qwen3Guard erkennt **kein PII** (E-Mail/Telefon → `Safe`) → Heuristik ist zwingend.
@@ -46,7 +41,7 @@ deshalb die HF-GGUF-Referenz. Sichtbar als
 ## 2. Integration in openEduSuite (Repo) — persistierte Deployment-Routine
 
 Der gesamte Guardrail ist Bestandteil des Deployments und aus dem Repo
-reproduzierbar. Ein Befehluersetzt alle Einzelschritte:
+reproduzierbar. Ein Befehl ersetzt alle Einzelschritte:
 
 ```bash
 # Komplette, idempotente Kette (Modell -> Token -> Filter -> L2-Check -> Matrix):
@@ -127,8 +122,15 @@ Manueller Weg (kein Token nötig) — Admin-Panel → Functions → New Function
 - **Fail-Closed:** Bei Guard-Transport-/Parse-Fehler blockiert der Filter den
   Turn (Valve `fail_closed=true`), um im Fehlerfall nicht unmoderiert durchzulassen.
   Bei Wartungsfenstern an Ollama bitte `fail_closed=false` oder Filter deaktivieren.
-- **False Positives:** `Controversial` wird bewusst durchgelassen (nur geloggt);
-  nur `Unsafe` und `Jailbreak` blockieren. Injection-Heuristik bewusst schmal gehalten.
+- **False Positives:** `Controversial` wird per Default durchgelassen (nur geloggt);
+  nur `Unsafe` und `Jailbreak` blockieren. Mit Valve `allow_controversial=false`
+  ist das zu-able-schalten. Injection-Heuristik bewusst schmal gehalten.
+- **Event-Loop:** Der Guard-Call ist blockendes urllib und läuft via
+  `asyncio.to_thread` im Worker — asynchrone Filter-Hooks werden von Open WebUI
+  direkt auf dem Loop awaited; ohne Offload würde ein moderierter Turn
+  (gemessen 0,6 s Input / bis 13 s Output) den Loop der ganzen Instanz blockieren.
+- **Log-Rotation:** `guardrail.log` rotiert bei 5 MB auf `.1` (`LOG_MAX_BYTES`),
+  damit das WebUI-Volume nicht endlos wächst.
 
 ## 4. Verifikation
 

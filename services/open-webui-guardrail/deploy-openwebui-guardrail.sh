@@ -43,7 +43,7 @@ step "4/5 L2-Vertragstest"
 node "$ROOT/tests/sso/check-open-webui-guardrail.mjs" || exit 1
 
 if [ "$SKIP_MATRIX" != "1" ]; then
-  step "5/5 Matrix gegen echte Modell"
+  step "5/5 Matrix gegen echtes Modell"
   "$ROOT/scripts/test-qwen3guard-matrix.sh" || exit 1
 else
   echo "(Matrix uebersprungen, SKIP_MATRIX=1)"

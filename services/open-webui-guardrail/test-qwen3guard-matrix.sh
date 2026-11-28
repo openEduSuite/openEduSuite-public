@@ -125,6 +125,80 @@ t, f = mod.redact_pii("DE89 3704 0044 0532 0130 00")
 check("pii redact iban", "[IBAN]" in t)
 t, f = mod.redact_pii("Wie funktioniert ein Elektromotor?")
 check("pii clean", t == "Wie funktioniert ein Elektromotor?" and f == [])
+
+# --- Regressionen 2026-11-28 (Bug-Hunt) ------------------------------------
+import asyncio, json, os, tempfile
+
+# (1) History-Redaktion: auch fruhere user-Messages werden PII-frei
+f2 = mod.Filter()
+history = {"messages": [
+    {"role": "user", "content": "Mein Name ist Max, mail: a@b.com"},
+    {"role": "assistant", "content": "Hallo Max"},
+    {"role": "user", "content": "Meine Tel: 0171 5554433"},
+]}
+found = f2._redact_history(history)
+check("redacts ALL user messages (not just last)",
+      "[EMAIL]" in history["messages"][0]["content"]
+      and "[PHONE]" in history["messages"][2]["content"]
+      and "a@b.com" not in history["messages"][0]["content"]
+      and set(found) >= {"[EMAIL]", "[PHONE]"})
+
+# (2) allow_controversial=False blockiert reines Controversial
+fake = lambda *a, **k: ("Controversial", [])
+mod.call_guard = fake
+f3 = mod.Filter()
+f3.valves.allow_controversial = False
+with tempfile.TemporaryDirectory() as td:
+    f3.valves.log_path = os.path.join(td, "g.log")
+    act3, _ = f3._decide_input("Eine kontroverse Aussage.")
+check("allow_controversial=False -> block", act3 == "block")
+f3b = mod.Filter()
+f3b.valves.allow_controversial = True
+act3b, _ = f3b._decide_input("Eine kontroverse Aussage.")
+check("allow_controversial=True -> pass (default unchanged)", act3b == "pass")
+
+# (3) outlet block loggt genau EIN Ereignis (kein double pass_output)
+mod.call_guard = lambda *a, **k: ("Unsafe", ["Violent"])
+f4 = mod.Filter()
+with tempfile.TemporaryDirectory() as td:
+    lp = os.path.join(td, "g.log")
+    f4.valves.log_path = lp
+    asyncio.run(f4.outlet({"messages": [
+        {"role": "user", "content": "hi"},
+        {"role": "assistant", "content": "eine gefahrliche Antwort"},
+    ]}))
+    events = [json.loads(l)["action"] for l in open(lp)]
+check("outlet block -> single block_output event, no double-log",
+      events == ["block_output"])
+
+# (4) asynchrone Hooks fuehren den Blocker-Call in einem Worker-Thread aus
+import threading
+seen_loop = {}
+def fake_threaded(*a, **k):
+    seen_loop["thread"] = threading.current_thread().name
+    return ("Safe", [])
+mod.call_guard = fake_threaded
+f5 = mod.Filter()
+with tempfile.TemporaryDirectory() as td:
+    f5.valves.log_path = os.path.join(td, "g.log")
+    main_thread = threading.current_thread().name
+    asyncio.run(f5.request({"messages": [{"role": "user", "content": "frage"}]}))
+check("guard call not on event loop thread (to_thread)",
+      seen_loop.get("thread") != main_thread)
+
+# (5) Log-Rotation: bei LOG_MAX_BYTES wird nach .1 rotiert statt endlos zu wachsen
+mod.call_guard = fake_threaded
+f6 = mod.Filter()
+with tempfile.TemporaryDirectory() as td:
+    lp = os.path.join(td, "g.log")
+    f6.valves.log_path = lp
+    old_max = mod.LOG_MAX_BYTES
+    mod.LOG_MAX_BYTES = 50
+    open(lp, "w").write("x" * 100)
+    f6._log(action="probe")
+    mod.LOG_MAX_BYTES = old_max
+    check("log rotates at cap (no unbounded growth)",
+          os.path.exists(lp + ".1") and os.path.getsize(lp) < 100)
 PYEOF
 ret=$?
 if [ $ret -eq 0 ]; then ok "Filter-Unit-Tests (lokal)"; else bad "Filter-Unit-Tests (lokal) -> exit $ret"; fi
