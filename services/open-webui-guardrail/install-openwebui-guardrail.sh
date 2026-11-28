@@ -27,7 +27,7 @@
 #
 # Benötigt: OPENWEBUI_ADMIN_TOKEN (Env) oder Cluster-Secret
 #   open-webui-guard/admin-token (ns llm; seeds/ensure-openwebui-guard-admin.sh).
-# Optional: OPENWEBUI_BASE (Default https://ai.openedusuite.org),
+# Optional: OPENWEBUI_BASE (Default https://ai.example.org),
 #   GUARD_MODEL, DRY_RUN=1 (nur Payload + Analyse, keine Änderung).
 #
 # Voraussetzungen am Ausführungsort: curl, python3, kubectl (für Secret-Fallback);
@@ -42,7 +42,7 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "$HERE/.." && pwd)"
 FILTER_FILE="$ROOT/scripts/functions/qwen3guard_filter.py"
 
-BASE="${OPENWEBUI_BASE:-https://ai.openedusuite.org}"
+BASE="${OPENWEBUI_BASE:-https://ai.example.org}"
 FUNC_ID="qwen3guard"
 NAME="Qwen3Guard (Content + Injection + PII)"
 GUARD_MODEL="${GUARD_MODEL:-hf.co/mradermacher/Qwen3Guard-Gen-0.6B-GGUF:latest}"

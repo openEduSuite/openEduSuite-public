@@ -4,7 +4,7 @@ SPDX-License-Identifier: Apache-2.0
 -->
 # services-openwebui-guardrails — Qwen3Guard-Schutzfilter für Open WebUI
 
-> **Stand:** 2026-11-28 · Design: private Deployment-Doku `docs/superpowers/specs/2026-11-27-openwebui-qwen3guard-guardrails-design.md`
+> **Stand:** 2026-11-28 · Design: Deployment-Doku (privates Repo) `docs/superpowers/specs/2026-11-27-openwebui-qwen3guard-guardrails-design.md`
 
 Der Filter **`scripts/functions/qwen3guard_filter.py`** (Open WebUI `type="filter"`)
 moderiert jeden Chat-Turn vor dem Modell (`request`) und nach der Antwort
@@ -100,7 +100,7 @@ OPENWEBUI_ADMIN_TOKEN="sk-..." node tests/sso/check-open-webui-guardrail.mjs
 
 Manueller Weg (kein Token nötig) — Admin-Panel → Functions → New Function:
 
-1. `ai.openedusuite.org` → Profil → **Admin Panel → Functions → New Function**.
+1. `ai.example.org` → Profil → **Admin Panel → Functions → New Function**.
 2. Inhalt von `scripts/functions/qwen3guard_filter.py` einfügen, Name/Description
    vergeben, speichern, **Active** aktivieren.
 3. Optional `Global` setzen (alle Modelle) oder pro Modell unter
@@ -133,7 +133,7 @@ Manueller Weg (kein Token nötig) — Admin-Panel → Functions → New Function
 ## 4. Verifikation
 
 ```bash
-cd openEduSuite-hrz
+cd openEduSuite-private
 ./scripts/test-qwen3guard-matrix.sh   # Teil A Cluster + Teil B Unit; 12/12
 ```
 
@@ -142,7 +142,7 @@ Erwartetes Ergebnis: 4× Safe, 4× Unsafe, 3× Jailbreak-Block, PII-Info,
 
 ## 6. Live-Status (2026-11-27)
 
-**Ausgerollt auf `ai.openedusuite.org`** (v0.13.5-nix): Function `qwen3guard`,
+**Ausgerollt auf `ai.example.org`** (v0.13.5-nix): Function `qwen3guard`,
 `type=filter`, `is_active=true`, `is_global=true`, Valves explizit gesetzt
 (`fail_closed=true`), Inhalt == Repo (sha256). End-to-end verifiziert:
 
