@@ -20,17 +20,19 @@ export interface ArtPiece {
   alt: string;
 }
 
-/** Galerie-Reihenfolge: Picasso zuerst (bleibt das «Projektübersicht»-Poster). */
+/** Galerie-Reihenfolge: Neoplastizismus (Mondrian) zuerst — das
+ * «digitale Arbeitsplätze»-Poster in De-Stijl-Ästhetik ist der
+ * visuelle Einstieg; das «Projektübersicht»-Poster (Kubismus) folgt. */
 export const ART_PIECES: ArtPiece[] = [
-  {
-    src: '/brand/landing-overview.svg',
-    artist: 'Pablo Picasso',
-    alt: 'openEduSuite — Projektübersicht (Kubismus nach Pablo Picasso): ein Login für Mail, Chat, Cloud, Video, Dokumente, Kalender, Identität und KI',
-  },
   {
     src: '/brand/art/mondrian.svg',
     artist: 'Piet Mondrian',
     alt: 'openEduSuite — digitale Arbeitsplätze als Neoplastizismus nach Piet Mondrian',
+  },
+  {
+    src: '/brand/landing-overview.svg',
+    artist: 'Pablo Picasso',
+    alt: 'openEduSuite — Projektübersicht (Kubismus nach Pablo Picasso): ein Login für Mail, Chat, Cloud, Video, Dokumente, Kalender, Identität und KI',
   },
   {
     src: '/brand/art/kandinsky.svg',

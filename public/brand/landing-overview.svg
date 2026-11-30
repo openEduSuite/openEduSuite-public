@@ -176,7 +176,7 @@
 
   <!-- Leistungsbilanz rechts -->
   <text x="1560" y="952" text-anchor="end" font-family="system-ui,-apple-system,'Segoe UI',sans-serif"
-        font-size="26" font-weight="600" fill="#f2e8d2">32 Dienste · ein Login</text>
+        font-size="26" font-weight="600" fill="#f2e8d2">Souveräne Dienste · ein Login</text>
   <text x="1560" y="986" text-anchor="end" font-family="system-ui,-apple-system,'Segoe UI',sans-serif"
         font-size="18" fill="#a89a80">Kubistische Kunst · Stand: November 2026</text>
 </svg>
