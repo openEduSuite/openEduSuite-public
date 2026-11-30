@@ -36,10 +36,24 @@ export interface NewsFeed {
   /**
    * Generic tile renderer (deployment-neutral): `atom` (default) parses an
    * RSS/Atom document, `json` renders a plain list from a JSON array (e.g. an
-   * OpenMensa meal plan). Which renderer runs is purely config-driven, so the
-   * portable image stays free of any deployment-specific data source.
+   * OpenMensa meal plan), `html` extracts rows from an HTML document (e.g.
+   * the Studierendenwerk Speisekarte page — rows carry
+   * `data-canteen`/`data-date` attributes; `canteen` selects the location).
+   * Which renderer runs is purely config-driven, so the portable image stays
+   * free of any deployment-specific data source.
    */
-  type?: 'atom' | 'json';
+  type?: 'atom' | 'json' | 'html';
+  /**
+   * For `type: 'html'` tiles: value of the row's `data-canteen` attribute
+   * (Studierendenwerk Marburg canteen ids, e.g. 340 = Mensa Lahnberge,
+   * 330 = Mensa Erlenring). Required for html tiles.
+   */
+  canteen?: string;
+  /**
+   * Optional link the tile heading opens in a new tab (e.g. the full
+   * Speisekarte page behind a mensa tile).
+   */
+  link?: string;
   /**
    * Field mapping for `type: 'json'` tiles. Defaults to `name`, `category`,
    * `price`, so a bare { name, category, price } array works out of the box.

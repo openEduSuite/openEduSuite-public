@@ -51,6 +51,23 @@ server {
     proxy_ssl_server_name on;
     proxy_http_version 1.1;
   }
+  # Mensa tiles are config-driven: `type: 'json'` (OpenMensa day URL — the
+  # tile appends ?date=YYYY-MM-DD, nginx forwards it via $arg_date) or
+  # `type: 'html'` (a whole-week Speisekarte page, e.g. the Studierendenwerk
+  # — no date param; the tile filters rows by data-canteen/data-date).
+  # Both tiles may share one upstream (same cache key).
+  location = /mensa {
+    proxy_pass ${FEED_MENSA_URL};
+    proxy_ssl_server_name on;
+    proxy_set_header User-Agent "openEduSuite-portal";
+    proxy_http_version 1.1;
+  }
+  location = /mensa-erlenring {
+    proxy_pass ${FEED_MENSA2_URL};
+    proxy_ssl_server_name on;
+    proxy_set_header User-Agent "openEduSuite-portal";
+    proxy_http_version 1.1;
+  }
 
   location /assets/ {
     try_files $uri =404;

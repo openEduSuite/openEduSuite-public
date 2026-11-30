@@ -117,6 +117,56 @@ function parseJsonFeed(data: unknown, feed: NewsFeed): FeedItem[] {
     .filter((i) => i.title.length > 0);
 }
 
+/** Parse a German menu price, e.g. "4,65 €" or "4.65" -> 4.65. */
+function parsePriceText(value: string | undefined | null): number | undefined {
+  const m = value?.replace(/\s|€/g, '').match(/(\d+)[.,](\d{1,2})/);
+  if (!m) return undefined;
+  const price = Number(`${m[1]}.${m[2]}`);
+  return Number.isFinite(price) && price > 0 ? price : undefined;
+}
+
+/**
+ * Extract today's dishes for one canteen from the Studierendenwerk Marburg
+ * Speisekarte page (neosmart WordPress theme): every dish is a
+ * `<tr data-canteen="…" data-date="YYYY-MM-DD">` row whose cells carry
+ * `.neo-menu-single-title` (dish incl. allergen abbreviations),
+ * `.neo-menu-single-type` (category, e.g. "Menü 1") and
+ * `.neo-menu-single-price` (e.g. "4,65 €"). The whole current + next week is
+ * served in one document; rows for other canteens/days simply never match
+ * the selector. Allergen `<abbr>` clutter is dropped from the title.
+ */
+function parseHtmlFeed(html: string, feed: NewsFeed): FeedItem[] {
+  if (!feed.canteen) return [];
+  const doc = new DOMParser().parseFromString(html, 'text/html');
+  const today = localToday();
+  const href = feed.fields?.href || undefined;
+  const max = feed.max ?? 6;
+  const rows = Array.from(
+    doc.querySelectorAll(`tr[data-canteen="${CSS.escape(feed.canteen)}"][data-date="${today}"]`),
+  );
+  return rows
+    .slice(0, max)
+    .map((row) => {
+      // Dish titles embed allergen codes as "(<abbr>16</abbr>, …)" — plain
+      // digit/comma parentheticals. Strip those (keep word parens like
+      // "(vegan)") and collapse the separator whitespace afterwards.
+      const title = (row.querySelector('.neo-menu-single-title')?.textContent ?? '')
+        .replace(/\s*\(\s*[\d,\s]*\)/g, '')
+        .replace(/\s+/g, ' ')
+        .replace(/\s+,/g, ',')
+        .trim();
+      const category = row.querySelector('.neo-menu-single-type')?.textContent?.trim();
+      const price = parsePriceText(row.querySelector('.neo-menu-single-price')?.textContent);
+      return {
+        title,
+        category: category || undefined,
+        price,
+        href,
+      };
+    })
+    .filter((i) => i.title.length > 0);
+}
+
 /** Locale-aware Euro price, e.g. de "4,65 €", en "€4.65". */
 function formatPrice(price: number, locale: string): string {
   return new Intl.NumberFormat(locale, { style: 'currency', currency: 'EUR' }).format(price);
@@ -150,6 +200,7 @@ export default function NewsFeeds({ feeds }: { feeds: NewsFeed[] }) {
       setState((s) => ({ ...s, [feed.id]: { loading: true, items: [] } }));
       // Per-day json sources (OpenMensa) get the client's local date as a query
       // param; nginx forwards it to the upstream (e.g. /days/$arg_date/meals).
+      // html sources carry the whole week in one document — no date param.
       const url =
         feed.type === 'json'
           ? `${feed.path}?${feed.dateParam ?? 'date'}=${localToday()}`
@@ -162,7 +213,11 @@ export default function NewsFeeds({ feeds }: { feeds: NewsFeed[] }) {
         .then((data) => {
           if (cancelled) return;
           const items =
-            feed.type === 'json' ? parseJsonFeed(data, feed) : parseFeed(String(data));
+            feed.type === 'json'
+              ? parseJsonFeed(data, feed)
+              : feed.type === 'html'
+                ? parseHtmlFeed(String(data), feed)
+                : parseFeed(String(data));
           setState((s) => ({ ...s, [feed.id]: { loading: false, items } }));
         })
         .catch((err) => {
@@ -178,16 +233,33 @@ export default function NewsFeeds({ feeds }: { feeds: NewsFeed[] }) {
     <div className="contents">
       {feeds.map((feed) => {
         const st = state[feed.id] ?? { loading: true, items: [] };
+        // List tiles (json: OpenMensa et al., html: Studierendenwerk
+        // Speisekarte) share one renderer: category above, title, price right.
+        const isListTile = feed.type === 'json' || feed.type === 'html';
         return (
           <section
             key={feed.id}
             className="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 shadow-sm p-4 h-full flex flex-col min-w-0"
             data-testid={`feed-${feed.id}`}
           >
-            <h3 className="text-sm font-semibold text-gray-800 dark:text-gray-200 mb-3">{t(feed.title)}</h3>
+            <h3 className="text-sm font-semibold text-gray-800 dark:text-gray-200 mb-3">
+              {feed.link ? (
+                <a
+                  href={feed.link}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="hover:underline"
+                  data-testid={`feed-link-${feed.id}`}
+                >
+                  {t(feed.title)}
+                </a>
+              ) : (
+                t(feed.title)
+              )}
+            </h3>
             {st.loading && <p className="text-sm text-gray-400 dark:text-gray-500">{t('ui.newsLoading')}</p>}
             {!st.loading && st.error && <p className="text-sm text-amber-600 dark:text-amber-400">{t('ui.newsUnavailable')}</p>}
-            {!st.loading && !st.error && feed.type === 'json' && (
+            {!st.loading && !st.error && isListTile && (
               <ul className="space-y-2 flex-1">
                 {st.items.map((it, i) => (
                   <li
@@ -211,7 +283,7 @@ export default function NewsFeeds({ feeds }: { feeds: NewsFeed[] }) {
                 {st.items.length === 0 && <li className="text-sm text-gray-400 dark:text-gray-500">{t('ui.newsEmpty')}</li>}
               </ul>
             )}
-            {!st.loading && !st.error && feed.type !== 'json' && (
+            {!st.loading && !st.error && !isListTile && (
               <ul className="space-y-2 flex-1">
                 {st.items.map((it, i) => {
                   const badge =

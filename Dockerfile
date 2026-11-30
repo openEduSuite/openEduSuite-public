@@ -25,6 +25,8 @@ ENV DNS_RESOLVER=127.0.0.11 \
     FEED_EVENTS_URL=https://example.org/feeds/events/atom.xml \
     FEED_HRZ_URL=https://example.org/feeds/hrz/atom.xml \
     FEED_UB_URL=https://example.org/feeds/library/atom.xml \
-    FEED_CAL_URL=https://example.org/feeds/calendar/atom.xml
+    FEED_CAL_URL=https://example.org/feeds/calendar/atom.xml \
+    FEED_MENSA_URL=https://openmensa.org/api/v2/canteens/114/days/\$arg_date/meals \
+    FEED_MENSA2_URL=https://openmensa.org/api/v2/canteens/113/days/\$arg_date/meals
 EXPOSE 80
 CMD ["nginx", "-g", "daemon off;"]
