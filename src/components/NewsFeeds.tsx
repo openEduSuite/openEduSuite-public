@@ -7,6 +7,9 @@ interface FeedItem {
   href?: string;
   /** Parsed publication date (Atom published/updated, RSS pubDate). */
   date?: Date;
+  /** JSON-tile extras (OpenMensa et al.): category + student price. */
+  category?: string;
+  price?: number;
 }
 
 interface FeedCardState {
@@ -77,6 +80,48 @@ function entryDate(e: Element): Date | undefined {
   return parseDate(raw);
 }
 
+/** Local (wall-clock) YYYY-MM-DD for per-day data sources (OpenMensa). */
+function localToday(): string {
+  const d = new Date();
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
+
+/** Resolve a dotted path (e.g. "prices.students") in an arbitrary JSON object. */
+function jsonPath(obj: unknown, path?: string): unknown {
+  if (!path) return undefined;
+  return path.split('.').reduce<unknown>((acc, k) => {
+    if (acc == null || typeof acc !== 'object') return undefined;
+    return (acc as Record<string, unknown>)[k];
+  }, obj);
+}
+
+/** Map a JSON-array payload (OpenMensa shape) through the feed's fields. */
+function parseJsonFeed(data: unknown, feed: NewsFeed): FeedItem[] {
+  if (!Array.isArray(data)) return [];
+  const fields = feed.fields ?? {};
+  const max = feed.max ?? 6;
+  return data
+    .slice(0, max)
+    .map((item) => {
+      const category = String(jsonPath(item, fields.category ?? 'category') ?? '');
+      const price = Number(jsonPath(item, fields.price ?? 'price'));
+      const hrefRaw = fields.href ? String(jsonPath(item, fields.href) ?? '') : '';
+      return {
+        title: String(jsonPath(item, fields.name ?? 'name') ?? ''),
+        category: category || undefined,
+        price: Number.isFinite(price) && price > 0 ? price : undefined,
+        href: hrefRaw || undefined,
+      };
+    })
+    .filter((i) => i.title.length > 0);
+}
+
+/** Locale-aware Euro price, e.g. de "4,65 €", en "€4.65". */
+function formatPrice(price: number, locale: string): string {
+  return new Intl.NumberFormat(locale, { style: 'currency', currency: 'EUR' }).format(price);
+}
+
 /** Parse an Atom feed (or RSS) document into entries. */
 function parseFeed(xml: string): FeedItem[] {
   const doc = new DOMParser().parseFromString(xml, 'text/xml');
@@ -103,10 +148,22 @@ export default function NewsFeeds({ feeds }: { feeds: NewsFeed[] }) {
     let cancelled = false;
     for (const feed of feeds) {
       setState((s) => ({ ...s, [feed.id]: { loading: true, items: [] } }));
-      fetch(feed.path, { cache: 'no-store' })
-        .then((r) => (r.ok ? r.text() : Promise.reject(new Error(`${r.status}`))))
-        .then((xml) => {
-          if (!cancelled) setState((s) => ({ ...s, [feed.id]: { loading: false, items: parseFeed(xml) } }));
+      // Per-day json sources (OpenMensa) get the client's local date as a query
+      // param; nginx forwards it to the upstream (e.g. /days/$arg_date/meals).
+      const url =
+        feed.type === 'json'
+          ? `${feed.path}?${feed.dateParam ?? 'date'}=${localToday()}`
+          : feed.path;
+      fetch(url, { cache: 'no-store' })
+        .then((r) => {
+          if (!r.ok) return Promise.reject(new Error(`${r.status}`));
+          return feed.type === 'json' ? r.json() : r.text();
+        })
+        .then((data) => {
+          if (cancelled) return;
+          const items =
+            feed.type === 'json' ? parseJsonFeed(data, feed) : parseFeed(String(data));
+          setState((s) => ({ ...s, [feed.id]: { loading: false, items } }));
         })
         .catch((err) => {
           if (!cancelled) setState((s) => ({ ...s, [feed.id]: { loading: false, error: String(err.message ?? err).slice(0, 80), items: [] } }));
@@ -130,7 +187,31 @@ export default function NewsFeeds({ feeds }: { feeds: NewsFeed[] }) {
             <h3 className="text-sm font-semibold text-gray-800 dark:text-gray-200 mb-3">{t(feed.title)}</h3>
             {st.loading && <p className="text-sm text-gray-400 dark:text-gray-500">{t('ui.newsLoading')}</p>}
             {!st.loading && st.error && <p className="text-sm text-amber-600 dark:text-amber-400">{t('ui.newsUnavailable')}</p>}
-            {!st.loading && !st.error && (
+            {!st.loading && !st.error && feed.type === 'json' && (
+              <ul className="space-y-2 flex-1">
+                {st.items.map((it, i) => (
+                  <li
+                    key={`${feed.id}-${i}`}
+                    data-testid={`json-item-${feed.id}-${i}`}
+                    className="flex items-baseline justify-between gap-2 text-sm leading-snug"
+                  >
+                    <span className="min-w-0">
+                      {it.category && (
+                        <span className="block text-xs text-gray-500 dark:text-gray-400">{it.category}</span>
+                      )}
+                      <span className="block text-gray-800 dark:text-gray-200">{it.title}</span>
+                    </span>
+                    {it.price != null && (
+                      <span className="shrink-0 text-xs font-semibold text-gray-600 dark:text-gray-300 whitespace-nowrap">
+                        {formatPrice(it.price, i18n.language)}
+                      </span>
+                    )}
+                  </li>
+                ))}
+                {st.items.length === 0 && <li className="text-sm text-gray-400 dark:text-gray-500">{t('ui.newsEmpty')}</li>}
+              </ul>
+            )}
+            {!st.loading && !st.error && feed.type !== 'json' && (
               <ul className="space-y-2 flex-1">
                 {st.items.map((it, i) => {
                   const badge =

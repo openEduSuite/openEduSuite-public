@@ -63,6 +63,109 @@ function renderFeeds(feeds: NewsFeed[], xmlFor: Record<string, string>) {
   );
 }
 
+/** JSON payload as OpenMensa serves it (Mensa Lahnberge, canteen 114). */
+const MENSA_JSON = [
+  {
+    name: 'Putenschnitzel in Sesampanade, Basilikum-Knoblauchsauce',
+    category: 'Menü 1',
+    prices: { students: 4.65, employees: 4.7 },
+    notes: ['Weizen', 'Eier', 'Sesam'],
+  },
+  { name: 'Käsespätzle mit Röstzwiebeln, dazu Salat', category: 'Tagesgericht', prices: { students: 3.35 } },
+  { name: 'Süßkartoffel-Kokos-Soja-Curry mit Tomatenbulgur', category: 'Menü 2 vegetarisch', prices: { students: 4.15 } },
+  { name: 'Chili sin Carne mit Baguette', category: 'Tagesgericht', prices: { students: 2.95 } },
+  { name: 'Dum Aloo – Kartoffel-Kokos-Curry', category: 'Tagesgericht', prices: { students: 3.15 } },
+];
+
+function jsonFeed(id: string, path: string): NewsFeed {
+  return {
+    id,
+    title: 'Mensa Lahnberge',
+    path,
+    type: 'json',
+    max: 3,
+    fields: { name: 'name', category: 'category', price: 'prices.students' },
+  };
+}
+
+/** Local (wall-clock) YYYY-MM-DD — must match the component's own formatting. */
+function localToday(): string {
+  const d = new Date();
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
+
+function renderJsonFeeds(feeds: NewsFeed[], jsonFor: Record<string, unknown[]>) {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn().mockImplementation((url: string) =>
+      Promise.resolve({ ok: true, json: async () => jsonFor[url] ?? [] }),
+    ),
+  );
+  return render(
+    <I18nextProvider i18n={i18n}>
+      <NewsFeeds feeds={feeds} />
+    </I18nextProvider>,
+  );
+}
+
+describe('NewsFeeds json tiles (deployment-local content, e.g. Mensa)', () => {
+  beforeEach(async () => {
+    await i18n.changeLanguage('de');
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it('renders name, category and student price, capped at max', async () => {
+    renderJsonFeeds([jsonFeed('mensa', '/mensa')], {
+      [`/mensa?date=${localToday()}`]: MENSA_JSON,
+    });
+
+    const item = await screen.findByTestId('json-item-mensa-0');
+    expect(item).toHaveTextContent('Putenschnitzel in Sesampanade, Basilikum-Knoblauchsauce');
+    expect(item).toHaveTextContent('Menü 1');
+    expect(item).toHaveTextContent('4,65 €');
+
+    // Kein Durchlauf über die ersten `max` Einträge hinaus.
+    expect(screen.getByTestId('json-item-mensa-2')).toBeInTheDocument();
+    expect(screen.queryByTestId('json-item-mensa-3')).not.toBeInTheDocument();
+    expect(screen.queryByText('Chili sin Carne mit Baguette')).not.toBeInTheDocument();
+  });
+
+  it('requests the tile with today as a local-date query param', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => MENSA_JSON });
+    vi.stubGlobal('fetch', fetchMock);
+    render(
+      <I18nextProvider i18n={i18n}>
+        <NewsFeeds feeds={[jsonFeed('mensa', '/mensa')]} />
+      </I18nextProvider>,
+    );
+
+    await screen.findByTestId('json-item-mensa-0');
+    expect(fetchMock.mock.calls[0][0]).toBe(`/mensa?date=${localToday()}`);
+  });
+
+  it('renders a literal (non-i18n-key) title as-is', async () => {
+    renderJsonFeeds([jsonFeed('mensa', '/mensa')], {
+      [`/mensa?date=${localToday()}`]: MENSA_JSON,
+    });
+
+    expect(await screen.findByText('Mensa Lahnberge')).toBeInTheDocument();
+  });
+
+  it('shows the empty-state message for an empty result, not a stale list', async () => {
+    renderJsonFeeds([jsonFeed('mensa', '/mensa')], {
+      [`/mensa?date=${localToday()}`]: [],
+    });
+
+    expect(await screen.findByTestId('feed-mensa')).toBeInTheDocument();
+    expect(screen.getByText('Keine Einträge')).toBeInTheDocument();
+  });
+});
+
 describe('NewsFeeds kalender date badges', () => {
   beforeEach(async () => {
     await i18n.changeLanguage('de');

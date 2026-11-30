@@ -167,6 +167,21 @@ function Home() {
                 <h1 className="text-lg sm:text-xl font-bold text-gray-900 dark:text-gray-100 leading-tight truncate">openEduSuite</h1>
                 <p className="text-xs text-gray-500 dark:text-gray-400 leading-tight truncate">{t('ui.subtitle')}</p>
               </div>
+              {/* Deployment-lokale Link-out-Tabs (z. B. „500 Jahre Uni Marburg“).
+                  Rein config-getrieben: werden nur gerendert, wenn config.json
+                  `nav` setzt — das portable Image bleibt deployment-neutral. */}
+              {cfg.nav?.map((item) => (
+                <a
+                  key={item.id}
+                  data-testid={`nav-${item.id}`}
+                  href={item.href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="hidden sm:inline-flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-gray-700 dark:text-gray-200 border border-gray-200 dark:border-gray-700 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors whitespace-nowrap"
+                >
+                  {t(item.label)}
+                </a>
+              ))}
             </div>
             <div className="flex items-center gap-2 sm:gap-3">
               <label className="sr-only" htmlFor="lang-switcher">{t('ui.langPickerLabel')}</label>

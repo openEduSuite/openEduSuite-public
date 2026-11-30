@@ -170,5 +170,6 @@
     "enabled": true,
     "catalogUrl": "/config/vm-catalog.json",
     "engineWebhook": "/api/vm-workflow-engine"
-  }
+  },
+  "nav": []
 }

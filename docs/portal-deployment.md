@@ -72,6 +72,49 @@ Environment variables:
 
 Health endpoints: `GET /ping` → `pong`, `GET /health` → `ok`.
 
+### Config-driven widgets and header tabs (all portable)
+
+The portal image stays university-agnostic: every local content source is wired
+through `config.json` + nginx same-origin proxies — never into the bundled
+image (a portability test forbids deployment-specific values in
+`src/config.default.json`). Two generic extension points exist:
+
+**1. Feed tile types** — each entry in `widgets.news.feeds[]` supports a `type`:
+
+| `type` | Renders | Example source |
+|---|---|---|
+| `atom` (default) | RSS/Atom entries (title + optional date badge) | university news feeds |
+| `json` | plain list from a JSON array, ≤ `max` items, declarative `fields` map | canteen menu APIs (e.g. OpenMensa) |
+
+For `json` tiles (`fields` keys may be dotted paths):
+
+```jsonc
+{
+  "id": "mensa",
+  "title": "Mensa Lahnberge",       // i18n key OR literal string
+  "path": "/mensa",                 // same-origin nginx proxy
+  "type": "json",
+  "max": 5,
+  "fields": { "name": "name", "category": "category", "price": "prices.students", "href": "url" },
+  "dateParam": "date"                // optional: query param that carries today's date (YYYY-MM-DD)
+}
+```
+
+Per-day sources: the component appends `?<dateParam>=<today>` and nginx
+forwards it to the upstream (e.g. `proxy_pass …/days/$arg_date/meals;`), so no
+server-side date logic and no extra backend are needed.
+
+**2. Header nav tabs (link-out)** — `config.nav` renders optional external-link
+tabs in the header (only when configured), e.g. a jubilee campaign site:
+
+```jsonc
+"nav": [
+  { "id": "jubilaeum", "label": "500 Jahre Uni Marburg", "href": "https://500jahre.uni-marburg.de" }
+]
+```
+
+Both are generic capabilities: other deployments simply omit them.
+
 ## Deploy on Kubernetes
 
 A Deployment + Service + Ingress is enough; put the **Ingress in front of
