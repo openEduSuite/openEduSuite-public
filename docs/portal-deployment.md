@@ -109,7 +109,7 @@ tabs in the header (only when configured), e.g. a jubilee campaign site:
 
 ```jsonc
 "nav": [
-  { "id": "jubilaeum", "label": "500 Jahre Uni Marburg", "href": "https://500jahre.uni-marburg.de" }
+  { "id": "jubilaeum", "label": "500 Jahre Uni Marburg", "href": "https://500jahre.example.com" }
 ]
 ```
 

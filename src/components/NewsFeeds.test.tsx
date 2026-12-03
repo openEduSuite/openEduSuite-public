@@ -11,13 +11,13 @@ const ATOM_FEED = `<?xml version="1.0" encoding="utf-8"?>
   <title>UB Termine</title>
   <entry>
     <title>Ausstellungseröffnung</title>
-    <link href="https://www.uni-marburg.de/de/ub/aktuelles/termine/1"/>
+    <link href="https://www.example.com/de/ub/aktuelles/termine/1"/>
     <published>2026-11-15T12:00:00+02:00</published>
     <updated>2026-11-15T12:00:00+02:00</updated>
   </entry>
   <entry>
     <title>Führung durch die Magazine</title>
-    <link href="https://www.uni-marburg.de/de/ub/aktuelles/termine/2"/>
+    <link href="https://www.example.com/de/ub/aktuelles/termine/2"/>
     <published>2026-11-22T12:00:00+02:00</published>
   </entry>
 </feed>`;
@@ -29,7 +29,7 @@ const RSS_FEED = `<?xml version="1.0" encoding="utf-8"?>
     <title>UB News</title>
     <item>
       <title>Neue Datenbank</title>
-      <link>https://www.uni-marburg.de/de/ub/aktuelles/1</link>
+      <link>https://www.example.com/de/ub/aktuelles/1</link>
       <pubDate>Tue, 20 Oct 2026 12:00:00 +0200</pubDate>
     </item>
   </channel>
@@ -41,7 +41,7 @@ const NO_DATE_FEED = `<?xml version="1.0" encoding="utf-8"?>
   <title>UB Termine</title>
   <entry>
     <title>Termin ohne Datum</title>
-    <link href="https://www.uni-marburg.de/de/ub/aktuelles/termine/no-date"/>
+    <link href="https://www.example.com/de/ub/aktuelles/termine/no-date"/>
   </entry>
 </feed>`;
 
@@ -406,6 +406,6 @@ describe('NewsFeeds kalender date badges', () => {
     expect(link).toBeInTheDocument();
     expect(link).toHaveAttribute('target', '_blank');
     expect(link).toHaveAttribute('rel', 'noopener noreferrer');
-    expect(link).toHaveAttribute('href', 'https://www.uni-marburg.de/de/ub/aktuelles/termine/1');
+    expect(link).toHaveAttribute('href', 'https://www.example.com/de/ub/aktuelles/termine/1');
   });
 });
