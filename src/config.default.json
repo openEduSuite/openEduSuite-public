@@ -90,6 +90,14 @@
       "icon": "🤖"
     },
     {
+      "id": "forgejo",
+      "category": "development",
+      "status": "live",
+      "launchUrl": "https://git.example.org",
+      "ssoEnabled": true,
+      "icon": "🔧"
+    },
+    {
       "id": "argocd",
       "category": "infrastructure",
       "status": "live",

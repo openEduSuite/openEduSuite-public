@@ -60,4 +60,22 @@ describe('ServiceCard', () => {
     await i18n.changeLanguage('zh');
     expect(screen.getByText('Keycloak SSO')).toBeInTheDocument();
   });
+
+  it('renders tiles as uniform squares (aspect-square) with a flex column layout', () => {
+    renderAt();
+    const card = screen.getByRole('link');
+    expect(card.className).toContain('aspect-square');
+    expect(card.className).toContain('flex');
+    expect(card.className).toContain('overflow-hidden');
+  });
+
+  it('clamps the description so text never overlaps the square tile', () => {
+    renderAt();
+    const card = screen.getByRole('link');
+    const desc = card.querySelector('p');
+    expect(desc).not.toBeNull();
+    expect(desc?.className).toMatch(/line-clamp|truncate/);
+    // Der Beschreibungsabschnitt nimmt nur den verbleibenden Platz ein.
+    expect(card.className).toMatch(/flex-col/);
+  });
 });

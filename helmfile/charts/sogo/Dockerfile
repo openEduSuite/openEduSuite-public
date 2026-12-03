@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 openEduSuite Contributors
 # SPDX-License-Identifier: Apache-2.0
 
-FROM debian:bookworm-slim
+FROM debian:trixie-slim
 
 ENV DEBIAN_FRONTEND=noninteractive
 

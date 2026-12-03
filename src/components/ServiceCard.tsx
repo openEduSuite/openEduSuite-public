@@ -10,7 +10,7 @@ function ServiceCard({ service }: { service: PortalService }) {
       href={service.launchUrl}
       target="_blank"
       rel="noopener noreferrer"
-      className="group block bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700 p-6 hover:border-blue-300 dark:hover:border-blue-600 hover:shadow-lg dark:hover:shadow-blue-900/20 transition-all duration-200"
+      className="group block aspect-square flex flex-col overflow-hidden bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700 p-6 hover:border-blue-300 dark:hover:border-blue-600 hover:shadow-lg dark:hover:shadow-blue-900/20 transition-all duration-200"
     >
       <div className="flex items-start justify-between mb-3">
         <div className="flex items-center gap-3">
@@ -32,7 +32,7 @@ function ServiceCard({ service }: { service: PortalService }) {
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
         </svg>
       </div>
-      <p className="text-sm text-gray-600 dark:text-gray-400 leading-relaxed">{description}</p>
+      <p className="flex-1 min-h-0 text-sm text-gray-600 dark:text-gray-400 leading-relaxed line-clamp-5 overflow-hidden break-words">{description}</p>
     </a>
   );
 }

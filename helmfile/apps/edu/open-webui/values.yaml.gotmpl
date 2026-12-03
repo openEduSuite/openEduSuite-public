@@ -53,10 +53,16 @@ extraEnvVars:
       secretKeyRef:
         name: litellm
         key: open-webui-key
-  # MCP-Konnektion bleibt bewusst admin-gated und AUS. Erst freischalten,
-  # wenn der MCP-Betrieb (Tool-Server-Allowlist, Access Control) dokumentiert ist:
-  # - name: ENABLE_TOOL_SERVERS
-  #   value: "true"
+  # MCP-Betrieb freigeschaltet (2026-11-29): zwei Tool-Server live und gescannt —
+  # nextcloud-mcp (110 Tools, svc-mcp-Identitaet) und matrix-mcp (Gruppenchat-Fassade,
+  # Bot @oes-mcp-bot). Bootstrapped ueber TOOL_SERVER_CONNECTION (Deklaration statt
+  # Admin-UI-Klick, damit die Konfiguration git-gefuehrt ist). ocis-mcp (OpenCloud,
+  # Bearer-Pflicht) folgt per Admin-Integration, sobald der Key-Export aus dem
+  # Secret sauber templatiert ist — s. openspec ai-mcp-integration T-MCP-06.
+  - name: ENABLE_TOOL_SERVERS
+    value: "true"
+  - name: TOOL_SERVER_CONNECTIONS
+    value: '[{"type":"mcp","url":"http://nextcloud-mcp.openedusuite.svc.cluster.local:8000/mcp","path":"","auth_type":"none","key":"","config":{"enable":true},"info":{"id":"nextcloud-mcp","name":"Nextcloud (Files, Kalender, Aufgaben)"}},{"type":"mcp","url":"http://matrix-mcp.openedusuite.svc.cluster.local:8000/mcp","path":"","auth_type":"none","key":"","config":{"enable":true},"info":{"id":"matrix-mcp","name":"Matrix Gruppenchat (senden, Raeume, lesen)"}}]'
 ingress:
   enabled: true
   hosts:

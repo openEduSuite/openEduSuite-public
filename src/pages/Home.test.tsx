@@ -347,12 +347,12 @@ describe('Home (portal)', () => {
         {
           id: 'jubilaeum',
           label: '500 Jahre Uni Marburg',
-          href: 'https://500jahre.uni-marburg.de',
+          href: 'https://500jahre.example.com',
         },
       ];
       renderHome();
       const tab = await screen.findByTestId('nav-jubilaeum');
-      expect(tab).toHaveAttribute('href', 'https://500jahre.uni-marburg.de');
+      expect(tab).toHaveAttribute('href', 'https://500jahre.example.com');
       expect(tab).toHaveAttribute('target', '_blank');
       expect(tab).toHaveAttribute('rel', 'noopener noreferrer');
       expect(tab).toHaveTextContent('500 Jahre Uni Marburg');

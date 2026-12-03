@@ -55,6 +55,9 @@ describe("utils/metrics", () => {
       expect(res.headers["content-type"]).toMatch(/^text\/plain/);
       expect(res.text).toContain("intercom_http_requests_total");
       expect(res.text).toContain("intercom_http_request_duration_seconds");
+      expect(res.text).toContain(
+        "# TYPE intercom_http_request_duration_seconds histogram",
+      );
       expect(res.text).toContain("intercom_proxy_requests_total");
       expect(res.text).toContain("intercom_redis_connected");
     });
@@ -79,7 +82,7 @@ describe("utils/metrics", () => {
       expect(find("GET", "/").value).toBe(1);
     });
 
-    test("records request durations in the histogram", async () => {
+    test("records request durations in the histogram (method/route/status_class)", async () => {
       const app = express();
       app.use(metrics.metricsMiddleware);
       app.get("/sogo", (req, res) => setTimeout(() => res.send("ok"), 5));
@@ -88,12 +91,44 @@ describe("utils/metrics", () => {
       const s = await samples("intercom_http_request_duration_seconds");
       // _created line has no le label; the +Inf bucket carries the count.
       const total = s.find(
-        (x) => x.labels.route === "/sogo" && x.labels.le === "+Inf",
+        (x) =>
+          x.labels.route === "/sogo" &&
+          x.labels.method === "GET" &&
+          x.labels.status_class === "2xx" &&
+          x.labels.le === "+Inf",
       );
       expect(total).toBeDefined();
       expect(total.value).toBeGreaterThanOrEqual(1);
-      expect(s.some((x) => x.labels.route === "/sogo" && x.labels.le === "0.005"))
-        .toBe(true);
+      expect(
+        s.some(
+          (x) =>
+            x.labels.route === "/sogo" &&
+            x.labels.method === "GET" &&
+            x.labels.status_class === "2xx" &&
+            x.labels.le === "0.005",
+        ),
+      ).toBe(true);
+    });
+
+    test("uses the route template (never a raw URL) to guard cardinality", async () => {
+      const app = express();
+      app.use(metrics.metricsMiddleware);
+      // Parameterized route: the recorded label must be the template
+      // "/files/:name", not the concrete raw path.
+      app.get("/files/:name", (req, res) => res.send("ok"));
+      await request(app).get("/files/a1b2c3").expect(200);
+      await request(app).get("/files/zz9").expect(200);
+
+      const s = await samples("intercom_http_request_duration_seconds");
+      const tpl = s.find(
+        (x) => x.labels.route === "/files/:name" && x.labels.le === "+Inf",
+      );
+      expect(tpl).toBeDefined();
+      expect(tpl.value).toBeGreaterThanOrEqual(2);
+      // No raw-URL label may ever be recorded.
+      expect(
+        s.some((x) => x.labels.route === "/files/a1b2c3" || x.labels.route === "/files/zz9"),
+      ).toBe(false);
     });
 
     test("does not count /metrics itself", async () => {
@@ -131,5 +166,53 @@ describe("utils/metrics", () => {
       s = await samples("intercom_redis_connected");
       expect(s.find((x) => Object.keys(x.labels).length === 0).value).toBe(0);
     });
+  });
+});
+
+/**
+ * Pins the CURRENT auth stance of /metrics: it is intentionally public and
+ * scrapeable WITHOUT a user session. The monitoring fleet's Prometheus scrapes
+ * /metrics (mirroring the open /health endpoint), so the route is registered
+ * before requiresAuth in app.js and must never move behind OIDC. If this
+ * stance ever changes, update app.js and this assertion together.
+ */
+describe("metrics auth stance", () => {
+  let app;
+
+  beforeAll(() => {
+    jest.unmock("../config");
+    jest.resetModules();
+    process.env.ISSUER_BASE_URL =
+      process.env.ISSUER_BASE_URL || "http://keycloak.test:8080/auth/realms/test";
+    process.env.ORIGIN_REGEX = process.env.ORIGIN_REGEX || ".*";
+    process.env.BASE_URL = process.env.BASE_URL || "http://ics.test:8080";
+    process.env.CLIENT_ID = process.env.CLIENT_ID || "test-client";
+    process.env.CLIENT_SECRET = process.env.CLIENT_SECRET || "test-secret";
+    process.env.SECRET = process.env.SECRET || "a".repeat(32);
+    process.env.LOG_LEVEL = process.env.LOG_LEVEL || "silent";
+    process.env.ENABLE_SESSION_COOKIE = "true";
+    process.env.OC_ENABLED = "true";
+    process.env.OC_URL = "https://opencloud.example.com";
+    app = require("../app");
+  });
+
+  test("sessionless scrape works: GET /metrics returns 200 with no session", async () => {
+    // No cookies, no Authorization header, no OIDC session — the fleet
+    // Prometheus scrape pattern.
+    const res = await request(app).get("/metrics");
+    expect(res.status).toBe(200);
+    expect(res.headers["content-type"]).toMatch(/^text\/plain/);
+    expect(res.text).toContain(
+      "# TYPE intercom_http_request_duration_seconds histogram",
+    );
+  });
+
+  test("protected routes reject unauthenticated calls while /metrics stays open", async () => {
+    // Contrast that proves /metrics really is exempt from the auth wall.
+    const protectedRes = await request(app).get("/sogo");
+    expect(protectedRes.status).not.toBe(200);
+
+    const metricsRes = await request(app).get("/metrics");
+    expect(metricsRes.status).toBe(200);
   });
 });

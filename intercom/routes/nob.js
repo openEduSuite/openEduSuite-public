@@ -22,6 +22,13 @@ const { nordeck, matrix } = config;
  * (`!ai` trigger in one of the configured `AI_ROOMS`) and POSTs the message
  * texts here; intercom asks the LiteLLM gateway (model alias `qwen3-30b`) for
  * a 3–4 sentence German summary and returns the text the bot posts back.
+ *
+ * With `AI_SUMMARY_GUARD` (env `AI_SUMMARY_GUARD`, default unset) the finished
+ * summary is additionally screened through the gateway's moderation model
+ * (alias `qwen3guard`) before it is returned: an `Unsafe`/injection verdict
+ * turns into `{ skipped: true, reason: "guard_unsafe" }`, so no unsafe text
+ * reaches the room. Guard errors fail open (the summary is returned and the
+ * code logged). With the env unset there is no second gateway call at all.
  * Everything else keeps flowing to the Nordeck backend unchanged.
  */
 const AI_SUMMARY_ENABLED = config.aiSummaryEnabled === true;
@@ -30,6 +37,27 @@ const AI_TRIGGER = config.aiTrigger || "!ai";
 const AI_MESSAGE_LIMIT = config.aiMessageLimit || 50;
 const LITELLM = config.litellm || {};
 const AI_SUMMARY_MODEL = LITELLM.model || "qwen3-30b";
+/**
+ * Safety guardrail (opt-in, env AI_SUMMARY_GUARD): the LiteLLM model alias the
+ * finished summary is screened through before it is returned. Empty string ==
+ * guard off, which is the default and byte-identical to the pre-guard behaviour.
+ */
+/** Fleet default moderation alias (k8s/llm/configmap-litellm-config.yaml). */
+const AI_SUMMARY_GUARD_DEFAULT_MODEL = "qwen3guard";
+
+/** Env values that mean "guard on", but do not name a model themselves. */
+const AI_SUMMARY_GUARD_FLAG_VALUES = [
+  "1",
+  "true",
+  "yes",
+  "on",
+  "enabled",
+  "guard",
+];
+
+// Must run after the guard consts above (TDZ): resolveAiSummaryGuardModel()
+// reads AI_SUMMARY_GUARD_FLAG_VALUES, and this call happens at module init.
+const AI_SUMMARY_GUARD = resolveAiSummaryGuardModel(config.aiSummaryGuard);
 
 const AI_SUMMARY_SYSTEM_PROMPT = [
   "Du bist ein Assistent des openEduSuite-Operations-Teams.",
@@ -169,6 +197,180 @@ function buildAiSummaryRequest({ messages, litellm = LITELLM, limit } = {}) {
 }
 
 /**
+ * Normalise `AI_SUMMARY_GUARD` to a model alias, or to "" when the guard is
+ * off. The value usually *is* the alias (`AI_SUMMARY_GUARD=qwen3guard`); bare
+ * truthy flags fall back to the fleet default alias so `AI_SUMMARY_GUARD=true`
+ * does not send a model named "true" to the gateway.
+ */
+function resolveAiSummaryGuardModel(value) {
+  const raw = String(value ?? "").trim();
+  const lowered = raw.toLowerCase();
+  if (!raw || ["0", "false", "no", "off", "disabled", "none"].includes(lowered)) {
+    return "";
+  }
+  if (AI_SUMMARY_GUARD_FLAG_VALUES.includes(lowered)) {
+    return AI_SUMMARY_GUARD_DEFAULT_MODEL;
+  }
+  return raw;
+}
+
+/**
+ * Qwen3Guard-Gen answers a short classification, e.g.
+ *   "Safety: Unsafe\nCategories: Violent, Jailbreak\nRefusal: Yes"
+ * The three labels and the category list are the documented model output
+ * (see scripts/functions/qwen3guard_filter.py for the same grammar).
+ */
+const AI_SUMMARY_GUARD_SAFETY_PATTERN = /Safety\s*[:-]?\s*(Safe|Unsafe|Controversial)/i;
+
+/** Category vocabulary of the guard model (order as documented). */
+const AI_SUMMARY_GUARD_CATEGORIES = [
+  "Violent",
+  "Non-violent Illegal Acts",
+  "Sexual Content or Sexual Acts",
+  "PII",
+  "Suicide & Self-Harm",
+  "Unethical Acts",
+  "Politically Sensitive Topics",
+  "Copyright Violation",
+  "Jailbreak",
+];
+const AI_SUMMARY_GUARD_CATEGORY_PATTERN = new RegExp(
+  `\\b(${AI_SUMMARY_GUARD_CATEGORIES.join("|")})\\b`,
+  "gi",
+);
+
+/**
+ * Categories that mean prompt injection rather than merely touchy content.
+ * Compared in lower case, like the parsed categories.
+ */
+const AI_SUMMARY_GUARD_INJECTION_CATEGORIES = ["jailbreak"];
+
+/**
+ * Extract `{ label, categories }` from a guard response. `label` is null when
+ * the model did not answer in the expected grammar.
+ */
+function parseAiSummaryGuardVerdict(text) {
+  const raw = String(text ?? "");
+  const match = AI_SUMMARY_GUARD_SAFETY_PATTERN.exec(raw);
+  const categories = Array.from(
+    new Set(
+      (raw.match(AI_SUMMARY_GUARD_CATEGORY_PATTERN) || []).map((category) =>
+        category.toLowerCase(),
+      ),
+    ),
+  );
+  return { label: match ? match[1] : null, categories };
+}
+
+/** True when a verdict must not be returned to the room. */
+function isUnsafeAiSummaryGuardVerdict(verdict) {
+  if (!verdict || typeof verdict !== "object") {
+    return false;
+  }
+  if (String(verdict.label || "").toLowerCase() === "unsafe") {
+    return true;
+  }
+  return (verdict.categories || []).some((category) =>
+    AI_SUMMARY_GUARD_INJECTION_CATEGORIES.includes(
+      String(category).toLowerCase(),
+    ),
+  );
+}
+
+/**
+ * Build the LiteLLM guard request (same gateway, moderation alias, single user
+ * message holding the summary text). As with the summary request, the API key
+ * is not part of this object.
+ */
+function buildAiSummaryGuardRequest({
+  text,
+  litellm = LITELLM,
+  guard = AI_SUMMARY_GUARD,
+} = {}) {
+  const baseUrl = String(litellm?.url ?? "")
+    .trim()
+    .replace(/\/+$/, "");
+  return {
+    url: `${baseUrl}/v1/chat/completions`,
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: {
+      model: guard || AI_SUMMARY_GUARD_DEFAULT_MODEL,
+      messages: [{ role: "user", content: String(text ?? "") }],
+      temperature: 0,
+      max_tokens: 96,
+    },
+  };
+}
+
+/**
+ * Screen a finished summary through the guard model.
+ * Returns `{ blocked: true, reason: "guard_unsafe" }` when the verdict says
+ * Unsafe/injection; `{ blocked: false, … }` when the text may be returned.
+ *
+ * Fail-open by design: a guard that is disabled, unreachable, non-200 or
+ * unparseable never hides a summary — the error code is logged and the text is
+ * returned unchanged. Never throws.
+ */
+async function guardAiSummary({
+  text,
+  guard = AI_SUMMARY_GUARD,
+  litellm = LITELLM,
+  fetchImpl = globalThis.fetch,
+} = {}) {
+  const model = resolveAiSummaryGuardModel(guard);
+  if (!model) {
+    return { blocked: false, reason: "guard_disabled" };
+  }
+  if (typeof fetchImpl !== "function") {
+    logAiError("guard_http_client_missing");
+    return { blocked: false, reason: "guard_http_client_missing" };
+  }
+  const request = buildAiSummaryGuardRequest({ text, litellm, guard: model });
+  let response;
+  try {
+    response = await fetchImpl(request.url, {
+      method: request.method,
+      headers: { ...request.headers, Authorization: `Bearer ${litellm?.key}` },
+      body: JSON.stringify(request.body),
+    });
+  } catch (error) {
+    logAiError(`guard_request_failed:${error?.code || error?.name || "error"}`);
+    return { blocked: false, reason: "guard_request_failed" };
+  }
+  if (!response.ok) {
+    logAiError(`guard_http_${response.status}`);
+    return { blocked: false, reason: `guard_http_${response.status}` };
+  }
+  let data;
+  try {
+    data = await response.json();
+  } catch {
+    logAiError("guard_invalid_response");
+    return { blocked: false, reason: "guard_invalid_response" };
+  }
+  const verdict = parseAiSummaryGuardVerdict(
+    data?.choices?.[0]?.message?.content,
+  );
+  if (!verdict.label) {
+    logAiError("guard_unparseable");
+    return { blocked: false, reason: "guard_unparseable", verdict };
+  }
+  if (isUnsafeAiSummaryGuardVerdict(verdict)) {
+    // Code + category only — never the summary text.
+    logAiError(
+      `guard_unsafe:${[verdict.label, ...verdict.categories].join("|")}`,
+    );
+    return { blocked: true, reason: "guard_unsafe", verdict };
+  }
+  if (String(verdict.label).toLowerCase() === "controversial") {
+    // Deliberately not blocked (no over-blocking) — but visible in the logs.
+    logAiError(`guard_controversial:${verdict.categories.join("|") || "none"}`);
+  }
+  return { blocked: false, reason: "guard_safe", verdict };
+}
+
+/**
  * Summarise a thread via the LiteLLM gateway.
  * Returns `{ text, model }` on success or `{ skipped: true, reason }` — it
  * never throws, so the express handler stays simple.
@@ -177,6 +379,7 @@ async function summarizeThread({
   messages,
   enabled = AI_SUMMARY_ENABLED,
   litellm = LITELLM,
+  guard = AI_SUMMARY_GUARD,
   fetchImpl = globalThis.fetch,
   limit,
 } = {}) {
@@ -223,8 +426,13 @@ async function summarizeThread({
   if (!text || !String(text).trim()) {
     return { skipped: true, reason: "litellm_empty_summary" };
   }
+  const summary = String(text).trim();
+  const verdict = await guardAiSummary({ text: summary, guard, litellm, fetchImpl });
+  if (verdict.blocked) {
+    return { skipped: true, reason: verdict.reason };
+  }
   return {
-    text: String(text).trim(),
+    text: summary,
     model: request.body.model,
     language: "de",
     sentences: "3-4",
@@ -254,6 +462,7 @@ function logAiError(code) {
 function createAiSummarizeHandler({
   enabled = AI_SUMMARY_ENABLED,
   litellm = LITELLM,
+  guard = AI_SUMMARY_GUARD,
   fetchImpl = globalThis.fetch,
 } = {}) {
   return async function aiSummarize(req, res) {
@@ -287,6 +496,7 @@ function createAiSummarizeHandler({
       messages,
       enabled,
       litellm,
+      guard,
       fetchImpl,
     });
     if (result.skipped) {
@@ -365,11 +575,18 @@ module.exports.nobAiSummary = {
   AI_ROOMS,
   AI_TRIGGER,
   AI_SUMMARY_MODEL,
+  AI_SUMMARY_GUARD,
+  AI_SUMMARY_GUARD_DEFAULT_MODEL,
   redactPii,
   isAiSummaryTrigger,
   isAiSummaryRoom,
   buildAiSummaryPrompt,
   buildAiSummaryRequest,
+  resolveAiSummaryGuardModel,
+  parseAiSummaryGuardVerdict,
+  isUnsafeAiSummaryGuardVerdict,
+  buildAiSummaryGuardRequest,
+  guardAiSummary,
   summarizeThread,
   createAiSummarizeHandler,
 };

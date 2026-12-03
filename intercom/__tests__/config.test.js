@@ -232,4 +232,106 @@ describe('config', () => {
       expect(corsOptions.credentials).toBe(true);
     });
   });
+
+  describe('validateConfig', () => {
+    const loadConfig = () => require('../config');
+
+    test('passes on the default test env', () => {
+      const { validateConfig } = loadConfig();
+      expect(validateConfig()).toEqual([]);
+    });
+
+    test('flags a missing issuer with the env var NAME', () => {
+      delete process.env.ISSUER_BASE_URL;
+      delete process.env.KEYCLOAK_URL;
+      delete process.env.REALM_NAME;
+      const { validateConfig } = loadConfig();
+      const problems = validateConfig();
+      expect(problems).toHaveLength(1);
+      expect(problems[0]).toContain('ISSUER_BASE_URL');
+      // the literal "undefined" of the broken fallback must not be echoed either
+      expect(problems[0]).not.toContain('undefined');
+    });
+
+    test('never echoes secret values, only names', () => {
+      const { validateConfig } = loadConfig();
+      const problems = validateConfig({
+        issuerBaseUrl: 'https://id.example.com/realms/test',
+        intercom: {
+          clientId: 'sentinel-client-id',
+          clientSecret: 'sentinel-client-secret',
+          secret: 'sentinel-session-secret-32-chars-long',
+          baseUrl: '',
+        },
+      });
+      expect(problems).toHaveLength(1);
+      expect(problems[0]).toContain('BASE_URL');
+      expect(problems.join('\n')).not.toContain('sentinel');
+    });
+
+    test('reports a too-short SECRET by name and without its value', () => {
+      process.env.SECRET = 's3cr3t';
+      const { validateConfig } = loadConfig();
+      const problems = validateConfig();
+      expect(problems).toHaveLength(1);
+      expect(problems[0]).toContain('SECRET');
+      expect(problems[0]).not.toContain('s3cr3t');
+    });
+
+    test('requires integration keys only while the integration is enabled', () => {
+      let config = loadConfig();
+      // OpenCloud is disabled: the missing URL is not a problem
+      expect(config.validateConfig()).toEqual([]);
+
+      process.env.OC_ENABLED = 'true';
+      jest.resetModules();
+      config = loadConfig();
+      const problems = config.validateConfig();
+      expect(problems).toHaveLength(1);
+      expect(problems[0]).toContain('OC_URL');
+      expect(problems[0]).toContain('OC_ENABLED');
+    });
+
+    test('reports every missing key of an enabled integration', () => {
+      process.env.MATRIX_ENABLED = 'true';
+      const { validateConfig } = loadConfig();
+      const problems = validateConfig();
+      expect(problems).toHaveLength(2);
+      expect(problems.join('\n')).toContain('MATRIX_URL');
+      expect(problems.join('\n')).toContain('MATRIX_AS_SECRET');
+    });
+
+    test('accepts an explicit config object instead of the module config', () => {
+      const { validateConfig } = loadConfig();
+      expect(validateConfig({})).toEqual(
+        expect.arrayContaining([
+          expect.stringContaining('ISSUER_BASE_URL'),
+          expect.stringContaining('CLIENT_ID'),
+          expect.stringContaining('CLIENT_SECRET'),
+          expect.stringContaining('SECRET'),
+          expect.stringContaining('BASE_URL'),
+        ]),
+      );
+      expect(
+        validateConfig({
+          issuerBaseUrl: 'https://id.example.com/realms/test',
+          intercom: {
+            clientId: 'test-client',
+            clientSecret: 'test-secret',
+            secret: 'x'.repeat(32),
+            baseUrl: 'https://ics.example.com',
+          },
+        }),
+      ).toEqual([]);
+    });
+
+    test('never throws, whatever it is handed', () => {
+      const { validateConfig } = loadConfig();
+      expect(() => validateConfig(null)).not.toThrow();
+      expect(() => validateConfig({ intercom: null })).not.toThrow();
+      expect(validateConfig(null)).toEqual(
+        expect.arrayContaining([expect.stringContaining('ISSUER_BASE_URL')]),
+      );
+    });
+  });
 });

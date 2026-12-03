@@ -173,11 +173,12 @@ function formatPrice(price: number, locale: string): string {
 }
 
 /** Parse an Atom feed (or RSS) document into entries. */
-function parseFeed(xml: string): FeedItem[] {
+function parseFeed(xml: string, feed: NewsFeed): FeedItem[] {
+  const max = feed.max ?? 6;
   const doc = new DOMParser().parseFromString(xml, 'text/xml');
   const entries = doc.querySelectorAll('entry, item');
   return Array.from(entries)
-    .slice(0, 6)
+    .slice(0, max)
     .map((e) => {
       const title = e.querySelector('title')?.textContent?.trim() ?? '';
       const link = e.getAttribute('href')
@@ -217,7 +218,7 @@ export default function NewsFeeds({ feeds }: { feeds: NewsFeed[] }) {
               ? parseJsonFeed(data, feed)
               : feed.type === 'html'
                 ? parseHtmlFeed(String(data), feed)
-                : parseFeed(String(data));
+                : parseFeed(String(data), feed);
           setState((s) => ({ ...s, [feed.id]: { loading: false, items } }));
         })
         .catch((err) => {
