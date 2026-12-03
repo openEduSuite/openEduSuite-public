@@ -33,6 +33,46 @@ export interface NewsFeed {
   /** Same-origin proxy path (nginx rewrites to the remote RSS/Atom feed). */
   path: string;
   max?: number;
+  /**
+   * Generic tile renderer (deployment-neutral): `atom` (default) parses an
+   * RSS/Atom document, `json` renders a plain list from a JSON array (e.g. an
+   * OpenMensa meal plan), `html` extracts rows from an HTML document (e.g.
+   * the Studierendenwerk Speisekarte page — rows carry
+   * `data-canteen`/`data-date` attributes; `canteen` selects the location).
+   * Which renderer runs is purely config-driven, so the portable image stays
+   * free of any deployment-specific data source.
+   */
+  type?: 'atom' | 'json' | 'html';
+  /**
+   * For `type: 'html'` tiles: value of the row's `data-canteen` attribute
+   * (Studierendenwerk Marburg canteen ids, e.g. 340 = Mensa Lahnberge,
+   * 330 = Mensa Erlenring). Required for html tiles.
+   */
+  canteen?: string;
+  /**
+   * Optional link the tile heading opens in a new tab (e.g. the full
+   * Speisekarte page behind a mensa tile).
+   */
+  link?: string;
+  /**
+   * Field mapping for `type: 'json'` tiles. Defaults to `name`, `category`,
+   * `price`, so a bare { name, category, price } array works out of the box.
+   * Keys may be dotted paths (e.g. `prices.students`).
+   */
+  fields?: { name?: string; category?: string; price?: string; href?: string };
+  /**
+   * Query param that carries the client's local date (YYYY-MM-DD) for
+   * per-day sources. Nginx forwards it to the upstream (OpenMensa needs a
+   * day URL, e.g. /days/$arg_date/meals). Default: `date`.
+   */
+  dateParam?: string;
+}
+
+/** Optional deployment-configured external link tab(s) rendered in the header. */
+export interface NavItem {
+  id: string;
+  label: string;
+  href: string;
 }
 
 export interface PortalConfig {
@@ -49,6 +89,11 @@ export interface PortalConfig {
   layout?: {
     sections: PortalSection[];
   };
+  /**
+   * Optional deployment-local header tabs (link-out), e.g. a university
+   * jubilee campaign site. Rendered only when configured; never bundled.
+   */
+  nav?: NavItem[];
   /** Optional widgets row (weather + university news feeds). */
   widgets?: {
     weather?: { enabled: boolean; src: string; title: string };

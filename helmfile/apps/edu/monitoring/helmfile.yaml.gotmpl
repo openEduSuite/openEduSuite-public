@@ -20,12 +20,14 @@ releases:
     timeout: 120
 
   # Kubernetes Prometheus Operator — installs only the operator + CRDs.
-  # Grafana / Alertmanager / kube-state-metrics / node-exporter stay free-form
-  # (live objects, kept running untouched); the chart's bundled copies are
-  # disabled beneath. `prometheus.enabled: false` means NO Prometheus CR yet —
-  # flipping it to true (with full prometheusSpec) is the next phase of the
-  # migration to the operator-managed Prometheus. Chart vendored as an exact
-  # pin because the ArgoCD helmfile CMP renders offline (no chart repo access).
+  # Grafana / Alertmanager / kube-state-metrics / node-exporter live as
+  # free-form Deployments adopted into the `monitoring-stack` ArgoCD app
+  # (k8s/monitoring-stack, captured 2026-11-25 — NOT the chart's bundled
+  # copies, which stay disabled beneath). `prometheus.enabled: false` means NO
+  # Prometheus CR yet — flipping it to true (with full prometheusSpec) is the
+  # next phase of the migration to the operator-managed Prometheus. Chart
+  # vendored as an exact pin because the ArgoCD helmfile CMP renders offline
+  # (no chart repo access).
   - name: kube-prometheus-stack
     namespace: "monitoring"
     chart: ../../../charts/kube-prometheus-stack
@@ -45,6 +47,14 @@ releases:
           enabled: false
         prometheus:
           enabled: false
+        # Admission webhooks DISABLED (2026-11-26): the operator generates a
+        # self-signed cert and registers Validating/MutatingWebhookConfigurations
+        # whose broken TLS chain spams kube-apiserver with "bad certificate"
+        # errors on EVERY admission request. The api is validation-only (rule
+        # linting), so gate it off until a proper CA-signed cert is configured.
+        prometheusOperator:
+          admissionWebhooks:
+            enabled: false
         # Don't emit k8s-component ServiceMonitors until the Prometheus CR is on.
         kubeApiServer:
           enabled: false

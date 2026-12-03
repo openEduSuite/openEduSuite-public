@@ -71,6 +71,13 @@ const config = {
   aiRooms: aiRooms.length ? aiRooms : DEFAULT_AI_ROOMS,
   aiTrigger: process.env.AI_TRIGGER ?? "!ai",
   aiMessageLimit: Number.parseInt(process.env.AI_MESSAGE_LIMIT ?? "50", 10),
+  // Safety guardrail for AI summaries (docs/services-intercom-ai.md).
+  // Opt-in and OFF by default: with AI_SUMMARY_GUARD unset, summaries are
+  // returned exactly as before. When set, the value names the LiteLLM
+  // moderation model alias the finished summary is screened through before
+  // it is returned (fleet default alias: `qwen3guard`). It reuses
+  // `litellm.url`/`litellm.key`, so no extra credentials are needed.
+  aiSummaryGuard: process.env.AI_SUMMARY_GUARD ?? "",
   portal: {
     url: process.env.PORTAL_URL,
     secret: process.env.PORTAL_API_KEY,
@@ -153,5 +160,187 @@ const config = {
     SSL: JSON.parse((process.env.REDIS_SSL ?? "false").toLowerCase()),
   },
 };
+
+// ---------------------------------------------------------------------------
+// Startup validation
+//
+// config.js only *collects* env values; whether they add up to a usable
+// deployment is checked here, so a mis-configured container refuses to start
+// with a named list of missing settings instead of fataling deep inside
+// express-openid-connect (or worse: serving a half-configured proxy).
+//
+// Diagnostics only ever contain the *names* of settings (env var and config
+// path). Values — above all secrets — never appear in a message, so the
+// result is safe to log.
+// ---------------------------------------------------------------------------
+
+/** Resolve a dotted config path such as "intercom.clientId"; undefined when absent. */
+const getConfigValue = (cfg, path) =>
+  String(path)
+    .split(".")
+    .reduce((node, key) => (node == null ? undefined : node[key]), cfg);
+
+/** True for undefined, null, "" and whitespace-only strings. */
+const isBlank = (value) =>
+  value === undefined ||
+  value === null ||
+  (typeof value === "string" && value.trim() === "");
+
+/**
+ * True for values that only look set. The issuer fallback
+ * `${KEYCLOAK_URL}/auth/realms/${REALM_NAME}` renders the literal
+ * "undefined/auth/realms/undefined" when both variables are missing — a
+ * truthy string that can never be a working issuer.
+ */
+const PLACEHOLDER_SEGMENT = /(^|\/)(undefined|null)(\/|$)/i;
+const isPlaceholder = (value) =>
+  typeof value === "string" && PLACEHOLDER_SEGMENT.test(value);
+
+/**
+ * Settings every deployment needs: express-openid-connect refuses to build
+ * its auth middleware without them, so they are always required.
+ */
+const CORE_REQUIREMENTS = [
+  {
+    env: "ISSUER_BASE_URL",
+    path: "issuerBaseUrl",
+    hint: "set ISSUER_BASE_URL, or KEYCLOAK_URL and REALM_NAME to derive it",
+  },
+  { env: "CLIENT_ID", path: "intercom.clientId" },
+  { env: "CLIENT_SECRET", path: "intercom.clientSecret" },
+  // express-openid-connect rejects a session secret shorter than 8 characters.
+  { env: "SECRET", path: "intercom.secret", minLength: 8 },
+  { env: "BASE_URL", path: "intercom.baseUrl" },
+];
+
+/**
+ * Integration blocks: their keys are only required while the block is
+ * enabled, so a deployment that does not run e.g. Matrix is not forced to
+ * configure it. Blocks without an `enabled` switch (portal, nordeck) disable
+ * themselves when their URL is missing and are therefore not listed.
+ */
+const INTEGRATION_REQUIREMENTS = [
+  {
+    name: "XWiki",
+    switch: "XWIKI_ENABLED",
+    block: "xwiki",
+    keys: [
+      { env: "XWIKI_URL", path: "xwiki.url" },
+      { env: "XWIKI_AUDIENCE", path: "xwiki.audience" },
+    ],
+  },
+  {
+    name: "Nextcloud",
+    switch: "NC_ENABLED",
+    block: "nextcloud",
+    keys: [
+      { env: "NC_URL", path: "nextcloud.url" },
+      { env: "NC_AUDIENCE", path: "nextcloud.audience" },
+    ],
+  },
+  {
+    name: "OpenCloud",
+    switch: "OC_ENABLED",
+    block: "opencloud",
+    keys: [{ env: "OC_URL", path: "opencloud.url" }],
+  },
+  {
+    name: "Cloud storage",
+    switch: "CLOUD_ENABLED",
+    block: "cloud",
+    keys: [{ env: "CLOUD_URL", path: "cloud.url" }],
+  },
+  {
+    name: "SOGo",
+    switch: "SOGO_ENABLED",
+    block: "sogo",
+    keys: [{ env: "SOGO_URL", path: "sogo.url" }],
+  },
+  {
+    name: "ILIAS",
+    switch: "ILIAS_ENABLED",
+    block: "ilias",
+    keys: [{ env: "ILIAS_URL", path: "ilias.url" }],
+  },
+  {
+    name: "Matrix",
+    switch: "MATRIX_ENABLED",
+    block: "matrix",
+    keys: [
+      { env: "MATRIX_URL", path: "matrix.url" },
+      { env: "MATRIX_AS_SECRET", path: "matrix.appServiceSecret" },
+    ],
+  },
+  {
+    name: "LiteLLM AI summary",
+    switch: "AI_SUMMARY_ENABLED",
+    // Gated by the top-level aiSummaryEnabled flag, not by `litellm.enabled`.
+    enabled: (cfg) => cfg?.aiSummaryEnabled === true,
+    keys: [
+      { env: "LITELLM_URL", path: "litellm.url" },
+      { env: "LITELLM_KEY", path: "litellm.key" },
+    ],
+  },
+];
+
+/** True when an integration block is switched on (`<block>.enabled === true`). */
+const isBlockEnabled = (cfg, block) => cfg?.[block]?.enabled === true;
+
+/**
+ * Validate a configuration object and return every problem found — an empty
+ * list means the deployment is usable.
+ *
+ * Pure function of `cfg` (it reads no env and never throws); the returned
+ * strings name settings only and never contain values, so they are safe to log.
+ *
+ * @param {object} [cfg=config] Configuration object to validate.
+ * @returns {string[]} Human-readable problems, e.g. "CLIENT_ID is not set …".
+ */
+function validateConfig(cfg = config) {
+  const problems = [];
+
+  const check = (requirement, reason) => {
+    const value = getConfigValue(cfg, requirement.path);
+
+    if (isBlank(value) || isPlaceholder(value)) {
+      problems.push(
+        `${requirement.env} is not set (config: ${requirement.path})` +
+          (reason ? ` — required because ${reason}` : "") +
+          (requirement.hint ? `; ${requirement.hint}` : ""),
+      );
+      return;
+    }
+
+    if (requirement.minLength && String(value).length < requirement.minLength) {
+      problems.push(
+        `${requirement.env} is set but too short (config: ${requirement.path}) — ` +
+          `at least ${requirement.minLength} characters are required`,
+      );
+    }
+  };
+
+  for (const requirement of CORE_REQUIREMENTS) {
+    check(requirement);
+  }
+
+  for (const integration of INTEGRATION_REQUIREMENTS) {
+    const enabled = integration.enabled
+      ? integration.enabled(cfg)
+      : isBlockEnabled(cfg, integration.block);
+    if (!enabled) {
+      continue;
+    }
+    for (const requirement of integration.keys) {
+      check(
+        requirement,
+        `${integration.name} is enabled (${integration.switch} is true)`,
+      );
+    }
+  }
+
+  return problems;
+}
+
+config.validateConfig = validateConfig;
 
 module.exports = config;

@@ -335,4 +335,29 @@ describe('Home (portal)', () => {
       cur.widgets = originalWidgets;
     }
   });
+
+  it('renders deployment-configured nav tabs as link-out header items', async () => {
+    // Deployment-lokale Kampagnen-Navigation (z. B. „500 Jahre Uni Marburg“):
+    // rein config-getrieben, wird nur gerendert wenn config.json `nav` setzt.
+    const { loadConfig, getConfig } = await import('../config');
+    await loadConfig();
+    const cur = getConfig();
+    try {
+      (cur as unknown as Record<string, unknown>).nav = [
+        {
+          id: 'jubilaeum',
+          label: '500 Jahre Uni Marburg',
+          href: 'https://500jahre.example.com',
+        },
+      ];
+      renderHome();
+      const tab = await screen.findByTestId('nav-jubilaeum');
+      expect(tab).toHaveAttribute('href', 'https://500jahre.example.com');
+      expect(tab).toHaveAttribute('target', '_blank');
+      expect(tab).toHaveAttribute('rel', 'noopener noreferrer');
+      expect(tab).toHaveTextContent('500 Jahre Uni Marburg');
+    } finally {
+      delete (cur as unknown as Record<string, unknown>).nav;
+    }
+  });
 });

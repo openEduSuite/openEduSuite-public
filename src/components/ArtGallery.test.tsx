@@ -29,15 +29,15 @@ describe('ArtGallery (öffentliche Landing)', () => {
     expect(region).toHaveAttribute('aria-roledescription', 'carousel');
     const imgs = region.querySelectorAll('img');
     expect(imgs.length).toBe(ART_PIECES.length);
-    // Picassos Poster bleibt als erste Folie erhalten.
-    expect(imgs[0].getAttribute('src')).toBe('/brand/landing-overview.svg');
+    // Mondrians Neoplastizismus-Poster ist die erste Folie.
+    expect(imgs[0].getAttribute('src')).toBe('/brand/art/mondrian.svg');
     // Die Folienliste enthält die vier Stil-Poster.
     for (const piece of ART_PIECES) {
       expect(piece.src).toMatch(/^\/brand\//);
     }
   });
 
-  it('shows exactly the first piece (Picasso) as the active slide', () => {
+  it('shows exactly the first piece (Mondrian) as the active slide', () => {
     renderGallery();
     expect(screen.getByTestId('art-slide-0')).not.toHaveAttribute('aria-hidden', 'true');
     expect(screen.getByTestId('art-slide-1')).toHaveAttribute('aria-hidden', 'true');

@@ -1,13 +1,23 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<!-- SPDX-FileCopyrightText: 2024-2025 Univention GmbH -->
+<!-- SPDX-FileCopyrightText: 2026 openEduSuite Contributors -->
 <!DOCTYPE html>
 <html lang="en">
-<head/>
+<head><meta charset="utf-8" /><title>Intercom silent login</title></head>
 <body>
-<p> This is for the Frame for clients to load. Loggend in status: <%= sessionStatus%></p>
+<p>This is the frame clients load. Logged in status: <%= sessionStatus %> (<%= detail %>)</p>
 
 <script type="text/javascript">
     // TODO: Proper Session Handling: https://openid.net/specs/openid-connect-session-1_0.html
-    // TODO: Proper security assessment / restrict postmessage target origin as much as possible
-    parent.postMessage({"loggedIn": <%= sessionStatus %>, "csrftoken": "<%= csrftoken %>"}, "*")
+    // Report the session state to the embedding window. The target origin is
+    // always explicit (never the wildcard origin) so that the CSRF token
+    // handed to the opener cannot leak to an unrelated origin; both arguments
+    // are pre-escaped JSON.
+    <% if (targetOrigin) { %>
+    parent.postMessage(<%- messageJson %>, <%- targetOriginJson %>);
+    <% } else { %>
+    // No trustworthy target origin available: refusing to postMessage to "*".
+    <% } %>
 </script>
 </body>
 </html>

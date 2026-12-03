@@ -36,10 +36,21 @@ const httpRequestsTotal = new client.Counter({
 const httpRequestDuration = new client.Histogram({
   name: "intercom_http_request_duration_seconds",
   help: "Intercom HTTP request duration in seconds.",
-  labelNames: ["route"],
+  labelNames: ["method", "route", "status_class"],
   buckets: [0.005, 0.01, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10],
   registers: [registry],
 });
+
+/**
+ * Map an HTTP status code to its coarse family label (2xx/3xx/4xx/5xx) so the
+ * duration histogram's label cardinality stays bounded by four families
+ * instead of the full status code space.
+ * @param {number} statusCode
+ * @returns {string}
+ */
+function statusClass(statusCode) {
+  return `${Math.floor(statusCode / 100)}xx`;
+}
 
 const proxyRequestsTotal = new client.Counter({
   name: "intercom_proxy_requests_total",
@@ -56,18 +67,26 @@ const redisConnected = new client.Gauge({
 
 /**
  * Express middleware: counts every completed request and records its
- * duration. Skips the /metrics endpoint itself.
+ * duration. Skips the /metrics endpoint itself. The route label is the route
+ * template (req.route.path, e.g. "/sogo/:id") rather than the raw request URL
+ * so label cardinality stays bounded no matter how many distinct paths hit
+ * the proxy.
  */
 function metricsMiddleware(req, res, next) {
   if (req.path === "/metrics") {
     return next();
   }
-  const route = (req.route && req.route.path) || req.baseUrl || req.path || "unknown";
   const start = process.hrtime.bigint();
   res.on("finish", () => {
     const seconds = Number(process.hrtime.bigint() - start) / 1e9;
+    // Resolved on "finish" so req.route is populated and the template (not
+    // the raw URL) is used; falls back to the mount path / raw path only when
+    // no route matched (e.g. 404s).
+    const route = (req.route && req.route.path) || req.baseUrl || req.path || "unknown";
     httpRequestsTotal.labels(req.method, route, String(res.statusCode)).inc();
-    httpRequestDuration.labels(route).observe(seconds);
+    httpRequestDuration
+      .labels(req.method, route, statusClass(res.statusCode))
+      .observe(seconds);
   });
   next();
 }
