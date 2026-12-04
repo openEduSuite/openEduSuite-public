@@ -197,7 +197,19 @@
     "searchPlaceholder": "Filter services…",
     "filterReset": "Reset filter",
     "zoneReset": "Leave zone “{{zone}}”",
-    "serviceReset": "Stop highlighting service “{{service}}”"
+    "serviceReset": "Stop highlighting service “{{service}}”",
+    "snipeit": {
+      "name": "IT asset management (Snipe-IT)",
+      "description": "Licenses, devices and accessories — SSO via Keycloak."
+    },
+    "indoor-cs": {
+      "name": "CS building navigator",
+      "description": "Interactive indoor map of the Department of Mathematics and Computer Science (H04)."
+    },
+    "forgejo": {
+      "name": "Source code hosting (Forgejo)",
+      "description": "Git hosting and CI for project sources."
+    }
   },
   "vmRequest": {
     "title": "Order a virtual machine (self-service)",

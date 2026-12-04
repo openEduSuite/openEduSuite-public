@@ -197,7 +197,19 @@
     "searchPlaceholder": "Dienste filtern …",
     "filterReset": "Filter zurücksetzen",
     "zoneReset": "Zone „{{zone}}“ verlassen",
-    "serviceReset": "Dienst „{{service}}“ nicht mehr hervorheben"
+    "serviceReset": "Dienst „{{service}}“ nicht mehr hervorheben",
+    "snipeit": {
+      "name": "IT-Asset-Management (Snipe-IT)",
+      "description": "Lizenzen, Geräte und Zubehör verwalten — SSO via Keycloak."
+    },
+    "indoor-cs": {
+      "name": "Raumnavigation Informatik",
+      "description": "Interaktiver Gebäudeplan des Fachbereichs Mathematik/Informatik (H04)."
+    },
+    "forgejo": {
+      "name": "Quellcode-Hosting (Forgejo)",
+      "description": "Git-Hosting und CI für Projektquellen."
+    }
   },
   "vmRequest": {
     "title": "VM im Selbstbedienung bestellen",

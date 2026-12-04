@@ -197,7 +197,19 @@
     "searchPlaceholder": "筛选服务…",
     "filterReset": "重置筛选",
     "zoneReset": "离开“{{zone}}”区域",
-    "serviceReset": "取消高亮服务“{{service}}”"
+    "serviceReset": "取消高亮服务“{{service}}”",
+    "snipeit": {
+      "name": "IT 资产管理（Snipe-IT）",
+      "description": "许可证、设备与配件管理——经 Keycloak 单点登录。"
+    },
+    "indoor-cs": {
+      "name": "计算机科学楼室内导航",
+      "description": "数学与计算机科学学院 H04 楼交互式室内地图。"
+    },
+    "forgejo": {
+      "name": "代码托管（Forgejo）",
+      "description": "项目源码的 Git 托管与 CI。"
+    }
   },
   "vmRequest": {
     "title": "自助订购虚拟机",

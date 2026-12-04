@@ -197,7 +197,19 @@
     "searchPlaceholder": "Filtrer les services…",
     "filterReset": "Réinitialiser le filtre",
     "zoneReset": "Quitter la zone « {{zone}} »",
-    "serviceReset": "Ne plus mettre en valeur le service « {{service}} »"
+    "serviceReset": "Ne plus mettre en valeur le service « {{service}} »",
+    "snipeit": {
+      "name": "Gestion des actifs informatiques (Snipe-IT)",
+      "description": "Licences, matériels et accessoires — SSO via Keycloak."
+    },
+    "indoor-cs": {
+      "name": "Navigation intérieure (informatique)",
+      "description": "Plan interactif du département Mathématiques / Informatique (H04)."
+    },
+    "forgejo": {
+      "name": "Hébergement de code (Forgejo)",
+      "description": "Hébergement Git et CI pour les sources de projet."
+    }
   },
   "vmRequest": {
     "title": "Commander une machine virtuelle (libre-service)",
