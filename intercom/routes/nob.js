@@ -6,6 +6,12 @@
 
 const config = require("../config");
 const { nordeck, matrix } = config;
+const {
+  kbContext,
+  KB_DEFAULT_LIMIT,
+  KB_PROMPT_HEADING,
+  KB_QUERY_MAX_LENGTH,
+} = require("../lib/kb");
 
 /**
  * @name /nob/
@@ -30,6 +36,18 @@ const { nordeck, matrix } = config;
  * reaches the room. Guard errors fail open (the summary is returned and the
  * code logged). With the env unset there is no second gateway call at all.
  * Everything else keeps flowing to the Nordeck backend unchanged.
+ *
+ * ## KB-Kontext (R15, lib/kb.js)
+ *
+ * Before the LiteLLM call, the top-K facts for the thread question are pulled
+ * from the internal knowledge graph (`search_memory_facts` via a
+ * streamable-HTTP MCP call against `KB_MCP_URL`, Basic auth `KB_MCP_USER` /
+ * `KB_MCP_PASS`, hard 2500 ms budget). When facts come back they are prepended
+ * to the model prompt under the explicit heading "Kontext aus der Wissensbasis:"
+ * and the reply carries `kb_facts: <n>` so the bot can render a label chip.
+ * Best-effort by design: every KB failure (unconfigured, unreachable, timeout,
+ * empty) degrades to an empty context — the AI answer must never hang on or
+ * fail because of the KB.
  */
 const AI_SUMMARY_ENABLED = config.aiSummaryEnabled === true;
 const AI_ROOMS = Array.isArray(config.aiRooms) ? config.aiRooms : [];
@@ -66,6 +84,13 @@ const AI_SUMMARY_SYSTEM_PROMPT = [
   "Antworte nur mit der Zusammenfassung — keine Einleitung, keine Aufzählung,",
   "keine Namen, keine personenbezogenen Daten.",
 ].join(" ");
+
+/**
+ * Top-K Fakten aus dem internen KB (lib/kb.js), die dem Modell vor dem
+ * Thread vorgelegt werden. Best-effort: ohne konfigurierte Credentials oder
+ * bei jedem Fehler bleibt der Kontext leer (siehe fetchAiSummaryKbContext).
+ */
+const AI_KB_FACT_LIMIT = KB_DEFAULT_LIMIT;
 
 /**
  * DSGVO: sender display names, e-mail addresses and phone-like number blocks
@@ -153,25 +178,85 @@ function anonymizeThread(thread) {
 }
 
 /** Build the (German) summarisation prompt from the thread text. */
-function buildAiSummaryPrompt(messages, { limit = AI_MESSAGE_LIMIT } = {}) {
+function buildAiSummaryPrompt(messages, { limit = AI_MESSAGE_LIMIT, kbBlock = "" } = {}) {
   const thread = normalizeThreadMessages(messages, { limit });
   if (!thread.length) {
     return "";
   }
-  return [
+  const prompt = [];
+  // KB-Kontext kommt zuerst und ist explizit gekennzeichnet — nur wenn es
+  // wirklich Fakten gibt (ein leerer Block würde nur Rauschen erzeugen).
+  if (kbBlock) {
+    prompt.push(kbBlock, "");
+  }
+  prompt.push(
     "Matrix-Thread (chronologisch, Sender anonymisiert, PII redigiert):",
     ...anonymizeThread(thread),
     "",
     "Erstelle daraus die Zusammenfassung (drei bis vier Sätze, Deutsch).",
-  ].join("\n");
+  );
+  if (kbBlock) {
+    prompt.push(
+      "Nutze den Kontext aus der Wissensbasis, wo er passt — erfinde keine zusätzlichen Fakten.",
+    );
+  }
+  return prompt.join("\n");
 }
+
+/**
+ * Build the KB search query from the thread text: the (PII-redacted) message
+ * bodies only — no senders, whitespace-collapsed, capped at KB_QUERY_MAX_LENGTH
+ * so the MCP query stays a compact search string.
+ */
+function buildKbQuery(messages, { limit = AI_MESSAGE_LIMIT } = {}) {
+  const thread = normalizeThreadMessages(messages, { limit });
+  const text = thread.map((message) => message.body).join(" ");
+  return redactPii(text.replace(/\s+/g, " "))
+    .trim()
+    .slice(0, KB_QUERY_MAX_LENGTH)
+    .trim();
+}
+
+/**
+ * Top-K Fakten aus dem internen KB holen (best-effort). Liefert IMMER ein
+ * Ergebnis-Objekt `{ facts, block, used }`; ein Fehler (Timeout 2500 ms,
+ * nicht erreichbar, nicht konfiguriert, leer) ergibt einen leeren Kontext —
+ * die AI-Antwort darf nie am KB hängen oder daran scheitern.
+ */
+async function fetchAiSummaryKbContext({
+  messages,
+  limit,
+  kbLimit = AI_KB_FACT_LIMIT,
+  kbContextImpl = kbContext,
+  fetchImpl,
+} = {}) {
+  try {
+    const query = buildKbQuery(messages, { limit });
+    if (!query) {
+      return { facts: [], block: "", used: false };
+    }
+    const context = await kbContextImpl(query, { limit: kbLimit, fetchImpl });
+    const facts = Array.isArray(context?.facts) ? context.facts : [];
+    const block = typeof context?.block === "string" ? context.block : "";
+    return { facts, block, used: Boolean(block) };
+  } catch (error) {
+    logAiError(`kb_context_failed:${error?.code || error?.name || "error"}`);
+    return { facts: [], block: "", used: false };
+  }
+}
+
 
 /**
  * Build the LiteLLM chat-completion request (URL + body). The API key is
  * deliberately NOT part of this object — it is injected from config at call
  * time and never serialised or logged.
  */
-function buildAiSummaryRequest({ messages, litellm = LITELLM, limit } = {}) {
+function buildAiSummaryRequest({
+  messages,
+  litellm = LITELLM,
+  limit,
+  kbBlock = "",
+} = {}) {
   const baseUrl = String(litellm?.url ?? "")
     .trim()
     .replace(/\/+$/, "");
@@ -187,6 +272,7 @@ function buildAiSummaryRequest({ messages, litellm = LITELLM, limit } = {}) {
           role: "user",
           content: buildAiSummaryPrompt(messages, {
             limit: limit || AI_MESSAGE_LIMIT,
+            kbBlock,
           }),
         },
       ],
@@ -382,6 +468,8 @@ async function summarizeThread({
   guard = AI_SUMMARY_GUARD,
   fetchImpl = globalThis.fetch,
   limit,
+  kbLimit = AI_KB_FACT_LIMIT,
+  kbContextImpl = kbContext,
 } = {}) {
   if (enabled !== true) {
     return { skipped: true, reason: "ai_summary_disabled" };
@@ -395,7 +483,22 @@ async function summarizeThread({
   if (typeof fetchImpl !== "function") {
     return { skipped: true, reason: "http_client_missing" };
   }
-  const request = buildAiSummaryRequest({ messages, litellm, limit });
+  // KB-Kontext anlagern, BEVOR der Prompt gebaut wird — best-effort mit
+  // hartem 2500-ms-Budget (lib/kb.js); ohne konfigurierte Credentials oder
+  // bei jedem Fehler bleibt der Kontext leer und nichts am Ablauf ändert sich.
+  const kb = await fetchAiSummaryKbContext({
+    messages,
+    limit,
+    kbLimit,
+    kbContextImpl,
+    fetchImpl,
+  });
+  const request = buildAiSummaryRequest({
+    messages,
+    litellm,
+    limit,
+    kbBlock: kb.block,
+  });
   if (!request.body.messages[1].content) {
     return { skipped: true, reason: "empty_thread" };
   }
@@ -436,6 +539,9 @@ async function summarizeThread({
     model: request.body.model,
     language: "de",
     sentences: "3-4",
+    // Label-Chip for the bot/UI — only present when KB facts actually made it
+    // into the prompt (keeps the byte-identical pre-KB response shape).
+    ...(kb.used ? { kb_facts: kb.facts.length } : {}),
   };
 }
 
@@ -464,6 +570,8 @@ function createAiSummarizeHandler({
   litellm = LITELLM,
   guard = AI_SUMMARY_GUARD,
   fetchImpl = globalThis.fetch,
+  kbLimit = AI_KB_FACT_LIMIT,
+  kbContextImpl = kbContext,
 } = {}) {
   return async function aiSummarize(req, res) {
     const payload = req.body || {};
@@ -498,6 +606,8 @@ function createAiSummarizeHandler({
       litellm,
       guard,
       fetchImpl,
+      kbLimit,
+      kbContextImpl,
     });
     if (result.skipped) {
       logAiError(result.reason);
@@ -511,6 +621,9 @@ function createAiSummarizeHandler({
       room_id: roomId,
       language: result.language,
       sentences: result.sentences,
+      // Label-Chip: n KB facts backed this summary (absent when the KB
+      // contributed nothing — unconfigured, timeout or simply no hits).
+      ...(result.kb_facts ? { kb_facts: result.kb_facts } : {}),
     });
   };
 }
@@ -577,11 +690,14 @@ module.exports.nobAiSummary = {
   AI_SUMMARY_MODEL,
   AI_SUMMARY_GUARD,
   AI_SUMMARY_GUARD_DEFAULT_MODEL,
+  AI_KB_FACT_LIMIT,
   redactPii,
   isAiSummaryTrigger,
   isAiSummaryRoom,
   buildAiSummaryPrompt,
   buildAiSummaryRequest,
+  buildKbQuery,
+  fetchAiSummaryKbContext,
   resolveAiSummaryGuardModel,
   parseAiSummaryGuardVerdict,
   isUnsafeAiSummaryGuardVerdict,

@@ -24,6 +24,13 @@ for (const key of [
   'LITELLM_KEY',
   'LITELLM_MODEL',
   'AI_SUMMARY_GUARD',
+  // KB context (lib/kb.js): without credentials the KB lookup degrades to an
+  // empty context before any fetch, so the suite below stays network-free and
+  // byte-identical to the pre-KB behaviour even in a shell that exports them.
+  'KB_MCP_URL',
+  'KB_MCP_USER',
+  'KB_MCP_PASS',
+  'KB_GROUP_IDS',
 ]) {
   delete process.env[key];
 }

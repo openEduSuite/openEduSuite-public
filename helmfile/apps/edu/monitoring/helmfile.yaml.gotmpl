@@ -52,6 +52,12 @@ releases:
         # whose broken TLS chain spams kube-apiserver with "bad certificate"
         # errors on EVERY admission request. The api is validation-only (rule
         # linting), so gate it off until a proper CA-signed cert is configured.
+        # CLEANED 2026-12-04: orphaned webhook configs from the pre-disable install
+        # kept firing ~150 TLS handshake errors/hour in the operator pod. Deleted
+        # validating+mutating kube-prometheus-stack-admission (backed up at
+        # nodeXX:/home/scs/backups/webhook-orphan-20261204.yaml) and the stale
+        # ServiceMonitor kube-prometheus-stack-operator (admission CA secret has no
+        # 'ca' key + wrong serverName — the scrape could never succeed).
         prometheusOperator:
           admissionWebhooks:
             enabled: false

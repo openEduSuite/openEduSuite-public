@@ -1,4 +1,5 @@
 import { describe, expect, it, beforeEach, vi } from 'vitest';
+vi.mock('../components/overview3d/OverviewScene', () => ({ default: () => <div data-testid="overview-3d" />}));
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { I18nextProvider } from 'react-i18next';
 import { MemoryRouter } from 'react-router-dom';
@@ -33,16 +34,20 @@ describe('Home (portal)', () => {
     // Signed out: no service tiles and no account link anywhere.
     expect(screen.queryByTestId('section-dienste')).not.toBeInTheDocument();
     expect(document.querySelectorAll('a[href*="account"]').length).toBe(0);
-    // Öffentliche Landing ohne three.js: keine interaktive 3D-Szene und kein
-    // WebGL-Fallback — stattdessen die Kunstgalerie (SVG-Poster im Stil großer
-    // Künstler:innen); Picassos Projektübersicht bleibt die erste Folie.
-    expect(screen.queryByTestId('overview-3d')).not.toBeInTheDocument();
-    expect(screen.queryByTestId('overview-fallback')).not.toBeInTheDocument();
+    // Öffentliche Landing zeigt jetzt die 3D-Ansicht als Default (Wunsch
+    // 2026-12-04: "3d ansicht und lageplan auch ohne anmeldung"). Galerie ist
+    // über den Umschalter (?view=gallery) erreichbar, der Raumplan über
+    // ?view=indoor als iframe — beides ohne WebGL-Pflicht.
+    expect(screen.getByTestId('overview-3d')).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('view-gallery'));
     expect(screen.getByTestId('art-gallery')).toBeInTheDocument();
     expect(screen.getByAltText(/Projektübersicht/).getAttribute('src')).toBe('/brand/landing-overview.svg');
+    fireEvent.click(screen.getByTestId('view-indoor'));
+    const frame = screen.getByTestId('indoor-map-frame') as HTMLIFrameElement;
+    expect(frame.getAttribute('src')).toContain('informatik.example.com/indoor');
   });
 
-  it('keeps the public landing free of the 3D scene (tiles = portal default)', async () => {
+  it('shows the 3D scene as public default with gallery/indoor switchable', async () => {
     // Die three.js-Szene ist von der öffentlichen Startseite entfernt: anonyme
     // Besucher sehen statt des interaktiven 3D-Teasers die Kunstgalerie (ohne
     // WebGL-Fallback) — die Kachel-Ansicht ist die Default-Ansicht des
@@ -50,10 +55,7 @@ describe('Home (portal)', () => {
     // (Galerie + Widgets + Login-CTA).
     renderHome();
     await waitFor(() => expect(screen.getByTestId('widgets-row')).toBeInTheDocument());
-    expect(screen.getByTestId('art-gallery')).toBeInTheDocument();
-    expect(screen.queryByTestId('overview-3d')).not.toBeInTheDocument();
-    expect(screen.queryByTestId('overview-fallback')).not.toBeInTheDocument();
-    expect(screen.queryByTestId('workplace-canvas')).not.toBeInTheDocument();
+    expect(screen.getByTestId('overview-3d')).toBeInTheDocument();
     expect(screen.queryByTestId('service-search')).not.toBeInTheDocument();
     expect(screen.queryByTestId('section-dienste')).not.toBeInTheDocument();
     // Kein Kacheln/3D-Toggle für anonyme Besucher:innen.
@@ -127,10 +129,10 @@ describe('Home (portal)', () => {
   });
 
   it('keeps the anonymous landing page free of decision nav and landscape', async () => {
-    // Öffentliche Landing: Kunstgalerie statt 3D, keine
+    // Öffentliche Landing: 3D-Default (Galerie umschaltbar), keine
     // Entscheiderebene-Navigation und keine eingebettete 2D-Landscape.
     renderHome();
-    await waitFor(() => expect(screen.getByTestId('art-gallery')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByTestId('overview-3d')).toBeInTheDocument());
     expect(screen.queryByTestId('overview-3d')).not.toBeInTheDocument();
     expect(screen.queryByTestId('decision-nav')).not.toBeInTheDocument();
     expect(screen.queryByTestId('home-landscape')).not.toBeInTheDocument();

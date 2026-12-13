@@ -6,6 +6,7 @@ import ServiceCard from '../components/ServiceCard';
 import WeatherWidget from '../components/WeatherWidget';
 import NewsFeeds from '../components/NewsFeeds';
 import ArtGallery from '../components/ArtGallery';
+import IndoorMapFrame from '../components/overview3d/IndoorMapFrame';
 import OverviewScene from '../components/overview3d/OverviewScene';
 import { useFilterState } from '../lib/useFilterState';
 import type { PortalView } from '../lib/filter';
@@ -271,7 +272,41 @@ function Home() {
           Arbeitsplatz-Ansicht (?view=workplace) erhalten. Ohne WebGL-Anforderung;
           während authed === null (Auth-Probe läuft) wird gar nichts gerendert,
           damit die Galerie nicht aufblitzt (kein Flackern). */}
-      {authed === false && <ArtGallery />}
+      {authed === false && (() => {
+        const anonView: PortalView = view === 'indoor' || view === 'gallery' ? view : 'workplace';
+        const anonBtn = (v: PortalView, label: string, testId: string) => (
+          <button
+            type="button"
+            data-testid={testId}
+            aria-pressed={anonView === v}
+            onClick={() => setView(v)}
+            className={`rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
+              anonView === v
+                ? 'bg-blue-600 text-white'
+                : 'text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800'
+            }`}
+          >
+            {label}
+          </button>
+        );
+        return (
+          <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-4">
+            <div
+              data-testid="view-toggle"
+              role="group"
+              aria-label={t('ui.viewLabel')}
+              className="inline-flex items-center gap-1 mb-4 rounded-lg border border-gray-200 dark:border-gray-700 bg-white/60 dark:bg-gray-900/60 p-1"
+            >
+              {anonBtn('workplace', `🌐 ${t('ui.view3d')}`, 'view-3d')}
+              {anonBtn('indoor', `🧭 ${t('services.indoor-cs.name', { defaultValue: 'Raumplan' })}`, 'view-indoor')}
+              {anonBtn('gallery', `🖼 ${t('ui.viewGallery', { defaultValue: 'Galerie' })}`, 'view-gallery')}
+            </div>
+            {anonView === 'gallery' && <ArtGallery />}
+            {anonView === 'indoor' && <IndoorMapFrame />}
+            {anonView === 'workplace' && <OverviewScene className="w-full" />}
+          </section>
+        );
+      })()}
 
       {/* Ansichts-Umschalter Kacheln ↔ 3D (Filter-Contract `view`): nur für
           eingeloggte Nutzer:innen. Default sind die Dienstkacheln
@@ -312,6 +347,19 @@ function Home() {
             >
               🌐 {t('ui.view3d')}
             </button>
+            <button
+              type="button"
+              data-testid="view-indoor"
+              aria-pressed={view === 'indoor'}
+              onClick={() => setView('indoor')}
+              className={`rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
+                view === 'indoor'
+                  ? 'bg-blue-600 text-white'
+                  : 'text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800'
+              }`}
+            >
+              🧭 {t('services.indoor-cs.name', { defaultValue: 'Raumplan' })}
+            </button>
           </div>
         </div>
       )}
@@ -326,6 +374,14 @@ function Home() {
           className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-4"
         >
           <OverviewScene onZoneSelect={handleZoneSelect} className="w-full" />
+        </section>
+      )}
+
+      {/* Eingebetteter Raumplan (?view=indoor) — gleiche Höhe/Wirkung wie die
+          3D-Ansicht, funktioniert ohne WebGL und ohne Anmeldung. */}
+      {authed === true && view === 'indoor' && (
+        <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-4">
+          <IndoorMapFrame />
         </section>
       )}
 

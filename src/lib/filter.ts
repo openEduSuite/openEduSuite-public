@@ -29,7 +29,9 @@
 //      unbekannte Ids werden normiert entfernt.
 //
 // URL-Vertrag (kanonisch):
-//   ?view=services|workplace   — welche Oberfläche angezeigt wird
+//   ?view=services|workplace|indoor|gallery — welche Oberfläche angezeigt wird
+//     (indoor = eingebetteter Raumplan, gallery = Kunstgalerie; Letztere nur
+//     ohne Anmeldung als Landing-Alternative)
 //   &zone=<Kategorie-Id>       — aktive Kategorie/Zone (Katalog-Zone)
 //   &q=<text>                  — Freitext-Filter
 //   &service=<katalog-id>      — Deeplink auf einen konkreten Dienst
@@ -38,10 +40,10 @@
 import { getConfig } from '../config';
 import { CATEGORY_ORDER } from './catalog';
 
-export type PortalView = 'services' | 'workplace';
+export type PortalView = 'services' | 'workplace' | 'indoor' | 'gallery';
 
 /** Kanonische Portal-Views (Normierung für `view`). */
-export const PORTAL_VIEWS = ['services', 'workplace'] as const;
+export const PORTAL_VIEWS = ['services', 'workplace', 'indoor', 'gallery'] as const;
 
 /** Filter-Zustand einer Ansicht; alle Felder optional. Zusätzliche, von
  * Seiten deklarierte Schlüssel sind als String-Werte zulässig. */

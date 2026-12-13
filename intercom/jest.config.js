@@ -11,6 +11,7 @@ module.exports = {
     'utils/**/*.js',
     '!utils/keys.js',
     '!utils/redis.js',
+    'lib/**/*.js',
   ],
   setupFiles: ['<rootDir>/__tests__/setup.js'],
   testTimeout: 10000,

@@ -181,9 +181,13 @@ function parseFeed(xml: string, feed: NewsFeed): FeedItem[] {
     .slice(0, max)
     .map((e) => {
       const title = e.querySelector('title')?.textContent?.trim() ?? '';
-      const link = e.getAttribute('href')
+      // Atom <link href="…"> carries the URL as an attribute; RSS <link>
+      // carries it as text. The RSS <guid> is a UUID (tagesschau.de), so it
+      // must be the last resort, not the href.
+      const link =
+        e.getAttribute('href')
         ?? e.querySelector('link[href]')?.getAttribute('href')
-        ?? e.querySelector('link')?.getAttribute('href')
+        ?? e.querySelector('link')?.textContent?.trim()
         ?? e.querySelector('guid')?.textContent?.trim()
         ?? undefined;
       return { title, href: link, date: entryDate(e) };

@@ -78,6 +78,8 @@ export interface NavItem {
 export interface PortalConfig {
   sso: { loginUrl: string; accountUrl: string };
   docsUrl: string;
+  /** Ziel des eingebetteten Raumplans (IndoorMapFrame); leer => Fallback URL. */
+  indoorMapUrl?: string;
   branding: { operator: string; institution: string };
   services: PortalService[];
   staffServices: PortalService[];
