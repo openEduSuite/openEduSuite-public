@@ -18,6 +18,10 @@ SPDX-License-Identifier: Apache-2.0
 > `kb-app-integration.md`. Dieses Verzeichnis ist die **konsolidierte, nach außen
 > gerichtete** Sicht darauf (Portal-Repo `openEduSuite-public`).
 
+<p align="center">
+  <img src="hero.svg" alt="Graphiti für Hochschulen — eine Instanz, viele getrennte Graphen (Gruppen-KBs kb_&lt;slug&gt; geteilt, User-KBs kb_user_&lt;sub&gt; isoliert)" width="100%" style="max-width: 900px">
+</p>
+
 ---
 
 ## 0. Kurzfassung

@@ -1,0 +1,184 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  openEduSuite — Graphiti für Hochschulen (Hero-Schaubild)
+  Canvas 1618×1000 (φ ≈ 1,618); Fokus (MCP-Gateway, Default-Deny) auf dem
+  goldenen Punkt (618, 382). Palette: Cream #f6efdd, Tinte #221e19,
+  Indigo #4f2db7/#341291, Teal #1d6f74, Gold #ecc87e. Eine Instanz, viele
+  getrennte Graphen: Gruppen-KBs (geteilt) vs. User-KBs (isoliert kb_user_<sub>).
+-->
+<svg xmlns="http://www.w3.org/2000/svg" width="1618" height="1000" viewBox="0 0 1618 1000" role="img"
+     aria-label="Graphiti für Hochschulen — eine Graphiti/FalkorDB-Instanz, viele logische Wissensbasen getrennt durch group_id: kollaborative Gruppen-KBs (kb_&lt;slug&gt;) und persönliche User-KBs (kb_user_&lt;sub&gt;), Zugriff über MCP-Gateway mit Token-Exchange und Default-Deny, Registry als Quelle der Wahrheit">
+  <defs>
+    <style>
+      .ink        { fill: #221e19; }
+      .line       { stroke: #221e19; stroke-width: 3; }
+      .line-l     { stroke: #221e19; stroke-width: 2; }
+      .dashed     { stroke: #4f2db7; stroke-width: 2.5; stroke-dasharray: 7 5; fill: none; }
+      .card       { rx: 22; stroke: #221e19; stroke-width: 3; }
+      .card-indigo{ fill: #f0ecfc; }
+      .card-teal  { fill: #dcefec; }
+      .card-gold  { fill: #fbefd2; }
+      .card-cream { fill: #fbf7ea; }
+      .card-ink   { fill: #2b2620; }
+      .chip-teal  { fill: #bfe3de; }
+      .chip-gold  { fill: #f2d489; }
+      .chip-indigo{ fill: #e0d8fa; }
+      .chip-cream { fill: #ffffff; }
+      .t-title    { font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; font-size: 30px; font-weight: 800; }
+      .t-sub      { font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; font-size: 17px; font-weight: 500; }
+      .t-card     { font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; font-size: 19px; font-weight: 700; }
+      .t-body     { font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; font-size: 14px; font-weight: 500; }
+      .t-chip     { font-family: 'SF Mono', ui-monospace, Menlo, Consolas, monospace; font-size: 12px; font-weight: 600; }
+      .t-foot     { font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; font-size: 15px; font-weight: 600; }
+    </style>
+    <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#221e19"/>
+    </marker>
+    <marker id="arrP" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#4f2db7"/>
+    </marker>
+  </defs>
+
+  <!-- ══════════ Grundfläche & Kanten-Facetten (dicerned, city-of-a-university) ══════════ -->
+  <rect x="0" y="0" width="1618" height="1000" fill="#f6efdd"/>
+  <path d="M 1618 0 L 1150 1000" fill="none" class="line-l" opacity="0.35"/>
+  <path d="M 1618 300 L 1350 1000" fill="none" class="line-l" opacity="0.3"/>
+  <path d="M 0 290 L 420 240" fill="none" class="line-l" opacity="0.3"/>
+  <path d="M 0 690 L 300 640" fill="none" class="line-l" opacity="0.3"/>
+
+  <!-- ══════════ Titel ══════════ -->
+  <text x="80" y="58" class="t-title" fill="#341291">Graphiti für Hochschulen</text>
+  <text x="80" y="90" class="t-sub" fill="#1d3a5f">Eine Instanz — viele getrennte Graphen: Gruppen-Wissensbasen &amp; persönliche User-KBs</text>
+
+  <!-- ══════════ Fluss: Akteure → Gateway → Graphiti → FalkorDB ══════════ -->
+  <!-- Pfeile -->
+  <path d="M 330 205 L 424 205" class="line" marker-end="url(#arr)"/>
+  <path d="M 330 340 L 424 340" class="line" marker-end="url(#arr)"/>
+  <path d="M 760 285 L 816 285" class="line" marker-end="url(#arr)"/>
+  <path d="M 1100 220 L 1166 220" class="line" marker-end="url(#arr)"/>
+  <path d="M 1100 480 L 1166 480" class="line" marker-end="url(#arr)"/>
+  <path d="M 330 495 L 424 350" class="dashed" marker-end="url(#arrP)"/>
+  <path d="M 692 470 L 675 378" class="dashed" marker-end="url(#arrP)"/>
+
+  <!-- Akteure -->
+  <g>
+    <rect x="80" y="150" width="250" height="110" class="card card-cream"/>
+    <circle cx="118" cy="170" r="13" fill="#4f2db7"/>
+    <text x="142" y="175" class="t-card">Nutzer-Konto</text>
+    <text x="100" y="214" class="t-body">Keycloak-Identität</text>
+    <text x="100" y="238" class="t-body">Bearer-Token: <tspan class="t-chip">sub</tspan></text>
+  </g>
+  <g>
+    <rect x="80" y="290" width="250" height="110" class="card card-cream"/>
+    <circle cx="118" cy="310" r="13" fill="#c05a2c"/>
+    <text x="142" y="315" class="t-card">Agenten im Auftrag</text>
+    <text x="100" y="354" class="t-body">pi_unkernel · MCP · Harness</text>
+    <text x="100" y="378" class="t-body">Audit-Label: <tspan class="t-chip">owner=&lt;sub&gt;</tspan></text>
+  </g>
+  <g>
+    <rect x="80" y="440" width="250" height="140" class="card card-indigo"/>
+    <circle cx="118" cy="460" r="13" fill="#341291"/>
+    <text x="142" y="465" class="t-card">Keycloak (Realm)</text>
+    <text x="100" y="508" class="t-chip" fill="#4f2db7">viewers · editors · curators</text>
+    <text x="100" y="538" class="t-body">Sync: LDAP-Org · Kurskatalog</text>
+  </g>
+
+  <!-- MCP-Gateway (Fokus, goldener Punkt ~618/382) -->
+  <g>
+    <rect x="430" y="200" width="330" height="170" class="card card-teal"/>
+    <!-- Schild -->
+    <path d="M 470 222 L 498 222 L 498 246 Q 498 264 484 270 Q 470 264 470 246 Z" fill="#1d6f74"/>
+    <path d="M 479 250 L 486 258 L 494 244" fill="none" stroke="#f6efdd" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="514" y="240" class="t-card">MCP-Gateway</text>
+    <text x="448" y="272" class="t-body">Introspect → Token-Exchange (FGAP v1)</text>
+    <text x="448" y="294" class="t-body" fill="#1d6f74">allowed_group_ids(Token, scopes)</text>
+    <text x="448" y="316" class="t-body">Default-Deny: leere Allowlist ⇢ verweigert</text>
+    <text x="448" y="348" class="t-body" fill="#7a874e">Audit: Principal · Tool · Scope → Loki</text>
+  </g>
+
+  <!-- Graphiti-MCP -->
+  <g>
+    <rect x="820" y="200" width="280" height="170" class="card card-indigo"/>
+    <circle cx="858" cy="222" r="13" fill="#341291"/>
+    <text x="882" y="227" class="t-card" fill="#341291">Graphiti-MCP</text>
+    <text x="838" y="262" class="t-body">Episoden append-only · bi-temporal</text>
+    <text x="838" y="284" class="t-body">Hybrid-Suche (Vektor · Volltext · Graph)</text>
+    <text x="838" y="306" class="t-body">Ontologie via</text>
+    <text x="838" y="326" class="t-chip" fill="#4f2db7">custom_extraction_instructions</text>
+    <text x="838" y="352" class="t-body">eine <tspan class="t-chip">group_id</tspan> = ein Graph</text>
+  </g>
+
+  <!-- FalkorDB: Gruppen-KBs (geteilt) -->
+  <g>
+    <rect x="1170" y="120" width="390" height="230" class="card card-teal"/>
+    <rect x="1170" y="120" width="390" height="44" rx="22" fill="#1d6f74"/>
+    <text x="1215" y="149" class="t-card" fill="#f6efdd">FalkorDB — Gruppen-KBs (geteilt)</text>
+    <g>
+      <rect x="1200" y="184" width="330" height="34" rx="17" class="chip-cream"/>
+      <text x="1216" y="207" class="t-chip">kb_marburg_baseline</text>
+      <text x="1450" y="207" class="t-chip" fill="#a89a80">L0 · realm-default</text>
+    </g>
+    <g>
+      <rect x="1200" y="226" width="330" height="34" rx="17" class="chip-cream"/>
+      <text x="1216" y="249" class="t-chip">kb_fb12_mathematik_informatik</text>
+      <text x="1450" y="249" class="t-chip" fill="#a89a80">L1 · org-tree</text>
+    </g>
+    <g>
+      <rect x="1200" y="268" width="330" height="34" rx="17" class="chip-cream"/>
+      <text x="1216" y="291" class="t-chip">kb_kurs_ws26_12345</text>
+      <text x="1450" y="291" class="t-chip" fill="#a89a80">L3 · kurskatalog</text>
+    </g>
+    <g>
+      <rect x="1200" y="310" width="330" height="34" rx="17" class="chip-cream"/>
+      <text x="1216" y="333" class="t-chip">kb_projekt_moocsy</text>
+      <text x="1450" y="333" class="t-chip" fill="#a89a80">L5 · team</text>
+    </g>
+  </g>
+
+  <!-- FalkorDB: User-KBs (isoliert) -->
+  <g>
+    <rect x="1170" y="400" width="390" height="250" class="card card-gold"/>
+    <rect x="1170" y="400" width="390" height="44" rx="22" fill="#c05a2c"/>
+    <text x="1215" y="429" class="t-card" fill="#f6efdd">FalkorDB — User-KBs (isoliert)</text>
+    <g>
+      <rect x="1200" y="464" width="330" height="34" rx="17" class="chip-gold"/>
+      <text x="1216" y="487" class="t-chip">kb_user_&lt;sub&gt;</text>
+      <text x="1450" y="487" class="t-chip" fill="#9c3420">nur Inhaber</text>
+    </g>
+    <text x="1200" y="550" class="t-body">Privater Graph je Konto</text>
+    <text x="1200" y="572" class="t-body">Default-Deny nach außen</text>
+    <text x="1200" y="594" class="t-body">DSGVO: <tspan class="t-chip">snapshot.py</tspan> · <tspan class="t-chip">GRAPH.DELETE</tspan></text>
+    <text x="1200" y="614" class="t-body">eigene FalkorDB: kein Blast-Radius</text>
+    <text x="1200" y="636" class="t-chip" fill="#9c3420">MCP-Gateway-only NetworkPolicy</text>
+  </g>
+
+  <!-- Registry-Band (Quelle der Wahrheit) -->
+  <g>
+    <rect x="430" y="480" width="670" height="150" class="card card-ink"/>
+    <text x="462" y="514" class="t-card" fill="#f2d489">Registry — Quelle der Wahrheit</text>
+    <text x="462" y="546" class="t-body" fill="#f6efdd">kb slug → <tspan class="t-chip" fill="#e6e1f7">group_id</tspan> (Unterstriche) · Layer L0–L5 · access_model · model_pin</text>
+    <text x="462" y="572" class="t-body" fill="#f6efdd">user_kbs-Regel (ein Eintrag, keine Nutzer-Enumeration) · scopes.json</text>
+    <text x="462" y="598" class="t-body" fill="#f6efdd">Revisionen: deterministischer Export · <tspan class="t-chip" fill="#e6e1f7">sha256</tspan> = Revisions-ID → MinIO</text>
+    <rect x="462" y="612" width="606" height="2" fill="#a89a80" opacity="0.5"/>
+    <text x="462" y="620" class="t-body" fill="#ecc87e">Variante: ConfigMap (P0) → FastAPI/CNPG (P1)</text>
+  </g>
+
+  <!-- ══════════ Fußzeile / Namensregel ══════════ -->
+  <g>
+    <rect x="80" y="700" width="1460" height="230" rx="22" fill="#2b2620"/>
+    <text x="110" y="742" class="t-card" fill="#f2d489">Namensregel — zwei getrennte Namensräume, niemals Hyphen</text>
+    <g>
+      <rect x="110" y="762" width="680" height="60" rx="18" fill="#1d6f74"/>
+      <text x="130" y="792" class="t-chip" fill="#f6efdd">kb_&lt;slug&gt;</text>
+      <text x="360" y="792" class="t-body" fill="#ffffff">kollaborativ · Rollen viewer / editor / curator · geteilt per Keycloak</text>
+    </g>
+    <g>
+      <rect x="810" y="762" width="700" height="60" rx="18" fill="#c05a2c"/>
+      <text x="830" y="792" class="t-chip" fill="#f6efdd">kb_user_&lt;sub&gt;</text>
+      <text x="1030" y="792" class="t-body" fill="#ffffff">persönlich · nur Inhaber · DSGVO-Export/-Löschung auf Graph-Ebene</text>
+    </g>
+    <text x="110" y="860" class="t-body" fill="#ecc87e">Registry-Slug darf Hyphen tragen (fb12-mathematik-informatik), die Graphiti-group_id nie (FalkorDB/RediSearch parst „-“ als Negation → stille Extraktionsausfälle).</text>
+    <text x="110" y="886" class="t-body" fill="#e6e1f7">Erste Episode erzeugt die Gruppe implizit — kein Provisionierungsschritt · Agenten ≤ Editor · keine Passwörter im LLM-Layer.</text>
+    <text x="110" y="912" class="t-body" fill="#a89a80">graphiti4universities — openEduSuite · Konzept 2026-12 · Canvas 1618×1000 (φ ≈ 1,618)</text>
+  </g>
+</svg>
