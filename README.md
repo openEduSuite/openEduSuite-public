@@ -114,5 +114,3 @@ then reference it in your `/config.json` `services` array — see the
 carry different licenses via their SPDX headers (several Helm charts are
 AGPL-3.0-or-later — see [LICENSES/](LICENSES/)); the vendored jupyterhub chart
 is upstream Apache-2.0.
-
-openEduSuite is based on [openDesk](https://github.com/Bundesdruckerei/opendesk).
