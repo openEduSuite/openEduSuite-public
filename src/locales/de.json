@@ -100,7 +100,7 @@
     },
     "open-webui": {
       "name": "Open WebUI",
-      "description": "ChatGPT-ähnliche Oberfläche für lokale LLMs. Interagieren Sie mit Qwen3 und anderen auf dem Cluster gehosteten Modellen."
+      "description": "ChatGPT-ähnliche Oberfläche für lokale LLMs — mit drei HiP-Modellen zum direkten Vergleich."
     },
     "argocd": {
       "name": "Argo CD",

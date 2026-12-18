@@ -64,7 +64,7 @@
   "services": {
     "keycloak": {
       "name": "Keycloak SSO",
-      "description": "Fournisseur d'identité Single Sign-On. Connectez-vous une seule fois pour accéder à tous les services openEduSuite avec votre compte universitaire."
+      "description": "Fournisseur d'identité Single Sign-On : une connexion pour tous les services openEduSuite avec votre compte universitaire."
     },
     "element": {
       "name": "Element Chat",

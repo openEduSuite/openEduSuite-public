@@ -18,5 +18,11 @@ spec:
       targetPort: http
       protocol: TCP
       name: http
+    {{- if .Values.collaboration.enabled }}
+    - port: {{ .Values.collaboration.servicePort }}
+      targetPort: collaboration
+      protocol: TCP
+      name: collaboration
+    {{- end }}
   selector:
     {{- include "opencloud.selectorLabels" . | nindent 4 }}

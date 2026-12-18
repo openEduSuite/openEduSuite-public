@@ -1,0 +1,36 @@
+# SPDX-FileCopyrightText: 2026 openEduSuite Contributors
+# SPDX-License-Identifier: Apache-2.0
+suite: ConfigMap (collaboration / WOPI)
+templates:
+  - configmap.yaml
+tests:
+  - it: should not configure the WOPI app provider when collaboration is disabled
+    asserts:
+      - notMatchRegex:
+          path: data["opencloud.yaml"]
+          pattern: "\\n\\s+addr: https://world-office"
+      - matchRegex:
+          path: data["opencloud.yaml"]
+          pattern: "collaboration:"
+      - matchRegex:
+          path: data["opencloud.yaml"]
+          pattern: "insecure: true"
+
+  - it: should configure the WOPI app provider when collaboration is enabled
+    set:
+      collaboration.enabled: true
+      collaboration.app.addr: "https://world-office.example.org"
+      collaboration.app.name: "WorldOffice"
+    asserts:
+      - matchRegex:
+          path: data["opencloud.yaml"]
+          pattern: 'addr: "https://world-office.example.org"'
+      - matchRegex:
+          path: data["opencloud.yaml"]
+          pattern: 'name: "WorldOffice"'
+      - matchRegex:
+          path: data["opencloud.yaml"]
+          pattern: "grpc_addr: 0.0.0.0:9301"
+      - matchRegex:
+          path: data["opencloud.yaml"]
+          pattern: "http_addr: 0.0.0.0:9300"

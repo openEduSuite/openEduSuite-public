@@ -6,6 +6,7 @@ import ServiceCard from '../components/ServiceCard';
 import WeatherWidget from '../components/WeatherWidget';
 import NewsFeeds from '../components/NewsFeeds';
 import ArtGallery from '../components/ArtGallery';
+import OptinForm from '../components/OptinForm';
 import IndoorMapFrame from '../components/overview3d/IndoorMapFrame';
 import OverviewScene from '../components/overview3d/OverviewScene';
 import { useFilterState } from '../lib/useFilterState';
@@ -36,6 +37,7 @@ function ServiceTile({
 }) {
   return (
     <div
+      data-testid={`service-tile-${service.id}`}
       data-service-tile={service.id}
       className={
         highlighted
@@ -273,7 +275,9 @@ function Home() {
           während authed === null (Auth-Probe läuft) wird gar nichts gerendert,
           damit die Galerie nicht aufblitzt (kein Flackern). */}
       {authed === false && (() => {
-        const anonView: PortalView = view === 'indoor' || view === 'gallery' ? view : 'workplace';
+        // Default der öffentlichen Landing ist die Kunstgalerie (2026-12-14,
+        // Nutzerwunsch) — die 3D-Szene bleibt per ?view=workplace erreichbar.
+        const anonView: PortalView = view === 'workplace' || view === 'indoor' ? view : 'gallery';
         const anonBtn = (v: PortalView, label: string, testId: string) => (
           <button
             type="button"
@@ -291,6 +295,13 @@ function Home() {
         );
         return (
           <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-4">
+            {/* Opt-in-Signup (Erprobungskonzept §3.6) — öffentliche Landing,
+                oben über der Galerie. OEFFENTLICH (kein SSO): Vorname,
+                Nachname, E-Mail; Bestätigung der E-Mail läuft im Prozess
+                (Keycloak VERIFY_EMAIL). */}
+            <div className="mb-6">
+              <OptinForm />
+            </div>
             <div
               data-testid="view-toggle"
               role="group"
@@ -442,8 +453,14 @@ function Home() {
           Tiles (and widgets) render only for authenticated visitors: while
           signed out the portal is a plain landing page with the login CTA. */}
       <div className="px-4 sm:px-6 lg:px-8 pt-8 pb-16 w-full">
-        {authed === true && view === 'services' && (layoutSections
-          ? layoutSections.map((sec) => {
+        {authed === true && view === 'services' && layoutSections && layoutSections.length > 0 && (
+          /* Sections vertikal übereinander (2026-12-14: "die KI-Werkzeuge
+             sollen nicht neben, sondern über den Diensten platziert sein"):
+             jede Section spannt die volle Breite und hat ein eigenes Grid,
+             Reihenfolge = Reihenfolge im config.json layout.sections
+             (ki zuerst, dann dienste). */
+          <div data-testid="sections-row" className="flex flex-col gap-6">
+            {layoutSections.map((sec) => {
               const zoneId = sec.services[0]?.category || sec.id;
               const visible = sec.services.filter((s) => matchesQ(s));
               if (visible.length === 0) return null;
@@ -462,7 +479,7 @@ function Home() {
                   {sec.icon && <span className="text-xl">{sec.icon}</span>}
                   <h3 className="text-lg font-semibold text-gray-800 dark:text-gray-200">{t(sec.title)}</h3>
                 </div>
-                <div className="grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-4">
+                <div className="grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-3 sm:grid-cols-[repeat(auto-fill,minmax(220px,1fr))] sm:gap-4">
                   {visible.map((service) => (
                     <ServiceTile
                       key={service.id}
@@ -473,8 +490,12 @@ function Home() {
                 </div>
               </section>
               );
-            })
-          : categories.map((cat) => {
+            })}
+          </div>
+        )}
+        {authed === true && view === 'services' && !layoutSections && (
+          <>
+            {categories.map((cat) => {
               const filtered = services.filter((s) => s.category === cat.key && matchesQ(s));
               if (filtered.length === 0) return null;
               return (
@@ -489,7 +510,7 @@ function Home() {
                     <span className="text-xl">{cat.icon}</span>
                     <h3 className="text-lg font-semibold text-gray-800 dark:text-gray-200">{t(`category.${cat.key}`)}</h3>
                   </div>
-                  <div className="grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-4">
+                  <div className="grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-3 sm:grid-cols-[repeat(auto-fill,minmax(220px,1fr))] sm:gap-4">
                     {filtered.map((service) => (
                       <ServiceTile
                         key={service.id}
@@ -500,7 +521,9 @@ function Home() {
                   </div>
                 </section>
               );
-            }))}
+            })}
+          </>
+        )}
 
         {/* Staff & Student Services (deduplicated in flat-layout mode) */}
         {authed === true && remainingStaff.length > 0 && layoutSections && (
@@ -509,7 +532,7 @@ function Home() {
               <span className="text-xl">🎓</span>
               <h3 className="text-lg font-semibold text-gray-800 dark:text-gray-200">{t('ui.staffServices')}</h3>
             </div>
-            <div className="grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-4">
+            <div className="grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-3 sm:grid-cols-[repeat(auto-fill,minmax(220px,1fr))] sm:gap-4">
               {remainingStaff.map((service) => (
                 <ServiceTile
                   key={service.id}

@@ -108,18 +108,6 @@ probes:
       url: https://ai.example.org/
       severity: warning
       category: education
-    - name: ollama
-      url: https://ollama.example.org/
-      severity: warning
-      category: education
-    - name: ollama-0
-      url: https://ollama-0.example.org/
-      severity: warning
-      category: education
-    - name: ollama-1
-      url: https://ollama-1.example.org/
-      severity: warning
-      category: education
 
     # Collaboration
     - name: element

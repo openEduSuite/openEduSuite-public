@@ -16,6 +16,8 @@ interface FeedCardState {
   loading: boolean;
   error?: string;
   items: FeedItem[];
+  /** html/mensa tiles: dishes keyed by day (YYYY-MM-DD) for the week tabs. */
+  byDay?: Record<string, FeedItem[]>;
 }
 
 /** English-style month abbreviations used by the RFC 2822 date parser. */
@@ -126,45 +128,45 @@ function parsePriceText(value: string | undefined | null): number | undefined {
 }
 
 /**
- * Extract today's dishes for one canteen from the Studierendenwerk Marburg
+ * Extract the canteen menu for one canteen from the Studierendenwerk Marburg
  * Speisekarte page (neosmart WordPress theme): every dish is a
  * `<tr data-canteen="…" data-date="YYYY-MM-DD">` row whose cells carry
  * `.neo-menu-single-title` (dish incl. allergen abbreviations),
  * `.neo-menu-single-type` (category, e.g. "Menü 1") and
  * `.neo-menu-single-price` (e.g. "4,65 €"). The whole current + next week is
- * served in one document; rows for other canteens/days simply never match
- * the selector. Allergen `<abbr>` clutter is dropped from the title.
+ * served in one document; rows for other canteens never match the selector.
+ * Returns items keyed by day (YYYY-MM-DD) so the tile can render day tabs
+ * (2026-12-14: "Mensa-Tiles sollen Tabs für die ganze Woche haben") instead
+ * of only today's dishes. Days with no dishes are absent from the map.
  */
-function parseHtmlFeed(html: string, feed: NewsFeed): FeedItem[] {
-  if (!feed.canteen) return [];
+function parseHtmlFeed(html: string, feed: NewsFeed): Record<string, FeedItem[]> {
+  if (!feed.canteen) return {};
   const doc = new DOMParser().parseFromString(html, 'text/html');
-  const today = localToday();
   const href = feed.fields?.href || undefined;
-  const max = feed.max ?? 6;
-  const rows = Array.from(
-    doc.querySelectorAll(`tr[data-canteen="${CSS.escape(feed.canteen)}"][data-date="${today}"]`),
+  const perDay = doc.querySelectorAll(
+    `tr[data-canteen="${CSS.escape(feed.canteen)}"]`,
   );
-  return rows
-    .slice(0, max)
-    .map((row) => {
-      // Dish titles embed allergen codes as "(<abbr>16</abbr>, …)" — plain
-      // digit/comma parentheticals. Strip those (keep word parens like
-      // "(vegan)") and collapse the separator whitespace afterwards.
-      const title = (row.querySelector('.neo-menu-single-title')?.textContent ?? '')
-        .replace(/\s*\(\s*[\d,\s]*\)/g, '')
-        .replace(/\s+/g, ' ')
-        .replace(/\s+,/g, ',')
-        .trim();
-      const category = row.querySelector('.neo-menu-single-type')?.textContent?.trim();
-      const price = parsePriceText(row.querySelector('.neo-menu-single-price')?.textContent);
-      return {
-        title,
-        category: category || undefined,
-        price,
-        href,
-      };
-    })
-    .filter((i) => i.title.length > 0);
+  const byDay: Record<string, FeedItem[]> = {};
+  for (const row of Array.from(perDay)) {
+    const date = row.getAttribute('data-date');
+    if (!date) continue;
+    // Dish titles embed allergen codes as "(<abbr>16</abbr>, …)" — plain
+    // digit/comma parentheticals. Strip those (keep word parens like
+    // "(vegan)") and collapse the separator whitespace afterwards.
+    const title = (row.querySelector('.neo-menu-single-title')?.textContent ?? '')
+      .replace(/\s*\(\s*[\d,\s]*\)/g, '')
+      .replace(/\s+/g, ' ')
+      .replace(/\s+,/g, ',')
+      .trim();
+    if (!title) continue;
+    const category = row.querySelector('.neo-menu-single-type')?.textContent?.trim();
+    const price = parsePriceText(row.querySelector('.neo-menu-single-price')?.textContent);
+    (byDay[date] ??= []).push({ title, category: category || undefined, price, href });
+  }
+  // Cap per day (feed.max), preserving document order within a day.
+  const max = feed.max ?? 6;
+  for (const d of Object.keys(byDay)) byDay[d] = byDay[d].slice(0, max);
+  return byDay;
 }
 
 /** Locale-aware Euro price, e.g. de "4,65 €", en "€4.65". */
@@ -198,6 +200,11 @@ function parseFeed(xml: string, feed: NewsFeed): FeedItem[] {
 export default function NewsFeeds({ feeds }: { feeds: NewsFeed[] }) {
   const { t, i18n } = useTranslation();
   const [state, setState] = useState<Record<string, FeedCardState>>({});
+  // Selected day per feed id (mensa week tabs). Lives at the TOP level so
+  // the per-feed render loop stays hook-free (no useState inside .map()).
+  const [selDays, setSelDays] = useState<Record<string, string | undefined>>({});
+  const setSelDay = (feedId: string, day: string) =>
+    setSelDays((s) => ({ ...s, [feedId]: day }));
 
   useEffect(() => {
     let cancelled = false;
@@ -220,10 +227,16 @@ export default function NewsFeeds({ feeds }: { feeds: NewsFeed[] }) {
           const items =
             feed.type === 'json'
               ? parseJsonFeed(data, feed)
-              : feed.type === 'html'
-                ? parseHtmlFeed(String(data), feed)
-                : parseFeed(String(data), feed);
-          setState((s) => ({ ...s, [feed.id]: { loading: false, items } }));
+              : undefined;
+          if (feed.type === 'html') {
+            const byDay = parseHtmlFeed(String(data), feed);
+            setState((s) => ({
+              ...s,
+              [feed.id]: { loading: false, items: byDay[localToday()] ?? [], byDay },
+            }));
+          } else {
+            setState((s) => ({ ...s, [feed.id]: { loading: false, items: items ?? parseFeed(String(data), feed) } }));
+          }
         })
         .catch((err) => {
           if (!cancelled) setState((s) => ({ ...s, [feed.id]: { loading: false, error: String(err.message ?? err).slice(0, 80), items: [] } }));
@@ -241,6 +254,21 @@ export default function NewsFeeds({ feeds }: { feeds: NewsFeed[] }) {
         // List tiles (json: OpenMensa et al., html: Studierendenwerk
         // Speisekarte) share one renderer: category above, title, price right.
         const isListTile = feed.type === 'json' || feed.type === 'html';
+        // Mensa tiles (html): whole week in one document → day tabs.
+        const isWeekTile = feed.type === 'html';
+        const days = Object.keys(st.byDay ?? {}).sort();
+        const today = localToday();
+        // Selected day: the one whose tab was clicked; default = today if it
+        // has dishes, else the first day with dishes (weekend: often only
+        // next Monday exists), else none (empty tile body).
+        const selDay = selDays[feed.id];
+        const activeDay =
+          selDay && days.includes(selDay)
+            ? selDay
+            : days.includes(today)
+              ? today
+              : days[0];
+        const activeItems = (isWeekTile && activeDay ? st.byDay?.[activeDay] : undefined) ?? [];
         return (
           <section
             key={feed.id}
@@ -265,8 +293,46 @@ export default function NewsFeeds({ feeds }: { feeds: NewsFeed[] }) {
             {st.loading && <p className="text-sm text-gray-400 dark:text-gray-500">{t('ui.newsLoading')}</p>}
             {!st.loading && st.error && <p className="text-sm text-amber-600 dark:text-amber-400">{t('ui.newsUnavailable')}</p>}
             {!st.loading && !st.error && isListTile && (
-              <ul className="space-y-2 flex-1">
-                {st.items.map((it, i) => (
+              <>
+                {/* Mensa day tabs (whole week): one button per day with dishes.
+                    Label = locale weekday short ("Mo", "Mon", …) + day of month;
+                    today is highlighted separately via a dot marker. */}
+                {isWeekTile && days.length > 0 && (
+                  <div
+                    role="tablist"
+                    data-testid={`feed-tabs-${feed.id}`}
+                    className="flex flex-wrap gap-1 mb-3"
+                  >
+                    {days.map((d) => {
+                      const dt = parseDate(d);
+                      const wd = dt
+                        ? new Intl.DateTimeFormat(i18n.language, { weekday: 'short' }).format(dt)
+                        : d.slice(8);
+                      const dom = dt ? new Intl.DateTimeFormat(i18n.language, { day: 'numeric' }).format(dt) : d.slice(8);
+                      const active = d === activeDay;
+                      return (
+                        <button
+                          key={d}
+                          type="button"
+                          role="tab"
+                          aria-selected={active}
+                          data-testid={`feed-tab-${feed.id}-${d}`}
+                          onClick={() => setSelDay(feed.id, d)}
+                          className={`px-2 py-1 rounded-md text-xs font-medium transition-colors ${
+                            active
+                              ? 'bg-blue-600 text-white'
+                              : 'bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600'
+                          }`}
+                        >
+                          {wd} {dom}
+                          {d === today && <span className="ml-1 inline-block h-1.5 w-1.5 rounded-full bg-green-500" aria-hidden="true" />}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+                <ul className="space-y-2 flex-1">
+                  {(isWeekTile ? activeItems : st.items).map((it, i) => (
                   <li
                     key={`${feed.id}-${i}`}
                     data-testid={`json-item-${feed.id}-${i}`}
@@ -278,15 +344,18 @@ export default function NewsFeeds({ feeds }: { feeds: NewsFeed[] }) {
                       )}
                       <span className="block text-gray-800 dark:text-gray-200">{it.title}</span>
                     </span>
-                    {it.price != null && (
+                  {it.price != null && (
                       <span className="shrink-0 text-xs font-semibold text-gray-600 dark:text-gray-300 whitespace-nowrap">
                         {formatPrice(it.price, i18n.language)}
                       </span>
                     )}
                   </li>
                 ))}
-                {st.items.length === 0 && <li className="text-sm text-gray-400 dark:text-gray-500">{t('ui.newsEmpty')}</li>}
+                {(isWeekTile ? activeItems : st.items).length === 0 && (
+                  <li className="text-sm text-gray-400 dark:text-gray-500">{t('ui.newsEmpty')}</li>
+                )}
               </ul>
+              </>
             )}
             {!st.loading && !st.error && !isListTile && (
               <ul className="space-y-2 flex-1">

@@ -44,6 +44,11 @@ spec:
             - name: http
               containerPort: {{ .Values.service.port }}
               protocol: TCP
+          {{- if .Values.collaboration.enabled }}
+            - name: collaboration
+              containerPort: {{ .Values.collaboration.servicePort }}
+              protocol: TCP
+          {{- end }}
           {{- with .Values.containerSecurityContext }}
           securityContext:
             {{- toYaml . | nindent 12 }}
@@ -119,6 +124,13 @@ spec:
                 secretKeyRef:
                   name: {{ include "opencloud.fullname" . }}-secrets
                   key: oc-url-signing-secret
+            {{- if .Values.collaboration.enabled }}
+            - name: COLLABORATION_WOPI_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "opencloud.fullname" . }}-secrets
+                  key: oc-jwt-secret
+            {{- end }}
             - name: OC_URL
               value: {{ printf "https://%s" (index .Values.ingress.hosts 0).host | quote }}
             {{- if .Values.notifications.smtp.host }}

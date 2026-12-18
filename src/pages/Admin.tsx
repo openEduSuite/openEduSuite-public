@@ -58,7 +58,7 @@ export default function Admin({ isAdmin: isAdminProp }: AdminProps = {}) {
       </p>
 
       {tiles.length > 0 && (
-        <div className="mt-8 grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-4">
+        <div className="mt-8 grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-3 sm:grid-cols-[repeat(auto-fill,minmax(220px,1fr))] sm:gap-4">
           {tiles.map((service) => (
             <a
               key={service.id}
@@ -66,14 +66,14 @@ export default function Admin({ isAdmin: isAdminProp }: AdminProps = {}) {
               target="_blank"
               rel="noopener noreferrer"
               data-testid={`admin-tile-${service.id}`}
-              className="group block bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700 p-6 hover:border-blue-300 dark:hover:border-blue-600 hover:shadow-lg dark:hover:shadow-blue-900/20 transition-all duration-200"
+              className="group block bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700 p-4 sm:p-6 hover:border-blue-300 dark:hover:border-blue-600 hover:shadow-lg dark:hover:shadow-blue-900/20 transition-all duration-200"
             >
-              <div className="flex items-start justify-between">
-                <span className="text-3xl" role="img" aria-label={t(`services.${service.id}.name`)}>
+              <div className="flex items-start justify-between gap-2">
+                <span className="text-2xl sm:text-3xl" role="img" aria-label={t(`services.${service.id}.name`)}>
                   {service.icon}
                 </span>
                 <svg
-                  className="w-5 h-5 text-gray-300 dark:text-gray-600 group-hover:text-blue-500 dark:group-hover:text-blue-400 group-hover:translate-x-1 transition-all"
+                  className="hidden sm:block w-5 h-5 shrink-0 text-gray-300 dark:text-gray-600 group-hover:text-blue-500 dark:group-hover:text-blue-400 group-hover:translate-x-1 transition-all"
                   fill="none"
                   stroke="currentColor"
                   viewBox="0 0 24 24"
@@ -81,7 +81,7 @@ export default function Admin({ isAdmin: isAdminProp }: AdminProps = {}) {
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
                 </svg>
               </div>
-              <h4 className="mt-3 text-base font-semibold text-gray-900 dark:text-gray-100 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
+              <h4 className="mt-2 sm:mt-3 text-sm sm:text-base font-semibold text-gray-900 dark:text-gray-100 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
                 {t(`services.${service.id}.name`)}
               </h4>
               <p className="mt-1 text-sm text-gray-600 dark:text-gray-400 leading-relaxed">

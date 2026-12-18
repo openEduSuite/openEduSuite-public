@@ -14,11 +14,13 @@ export default function IndoorMapFrame({ className = '' }: { className?: string 
   const src = getConfig().indoorMapUrl || INDOOR_MAP_FALLBACK;
   return (
     <section data-testid="indoor-map" className={className}>
+      {/* Kein `loading="lazy"`: OpenIndoor/Maplibre initialisiert einmalig ohne
+          Resize-Listener — ein verspätetes/ungüstiges Laden ergibt einen falsch
+          dimensionierten Canvas (Karte „zusammengestaucht“), der erst ein Reload heilt. */}
       <iframe
         title="Raumplan Informatik (INA, H04)"
         data-testid="indoor-map-frame"
         src={src}
-        loading="lazy"
         referrerPolicy="no-referrer-when-downgrade"
         allow="geolocation"
         className="w-full h-[70vh] rounded-xl border border-gray-200 dark:border-gray-700 bg-white"

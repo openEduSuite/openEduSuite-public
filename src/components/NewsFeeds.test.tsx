@@ -1,5 +1,5 @@
 import { describe, expect, it, beforeEach, afterEach, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, fireEvent } from '@testing-library/react';
 import { I18nextProvider } from 'react-i18next';
 import i18n from '../i18n';
 import NewsFeeds from './NewsFeeds';
@@ -318,13 +318,40 @@ describe('NewsFeeds html tiles (Studierendenwerk Speisekarte)', () => {
   });
 
   it('shows the empty-state message when today has no dishes (e.g. weekend)', async () => {
-    // Nur Zeilen für morgen und andere Kantinen — heute bleibt leer.
+    // Nur Zeilen für morgen und andere Kantinen — heute bleibt leer. Mit den
+    // Wochen-Tabs (2026-12-14) fällt der Default-Tab auf den ersten Tag MIT
+    // Gerichten (morgen), die Kachel zeigt also deren Speiseplan; der leere
+    // heutige Tag taucht als (nicht ausgewählter) Tab ohne Einträge auf.
     const html = SPEISEKARTE_HTML.split(`data-date="${localToday()}" data-canteen="340"`).join(
       `data-date="${localTomorrow()}" data-canteen="340"`,
     );
     renderHtmlFeeds([htmlFeed('mensa', '/mensa', '340')], { '/mensa': html });
 
-    expect(await screen.findByText('Keine Einträge')).toBeInTheDocument();
+    expect(await screen.findByTestId('feed-tabs-mensa')).toBeInTheDocument();
+    // Tabs exist only for days WITH dishes — today has none, so only the
+    // tomorrow tab exists and it is auto-selected (default: first day with
+    // dishes, e.g. weekend before a Monday).
+    expect(screen.queryByTestId(`feed-tab-mensa-${localToday()}`)).not.toBeInTheDocument();
+    expect(screen.getByTestId(`feed-tab-mensa-${localTomorrow()}`)).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getAllByText(/Menü/).length).toBeGreaterThan(0);
+  });
+
+  it('day tabs switch the visible menu (whole week)', async () => {
+    const html = SPEISEKARTE_HTML;
+    renderHtmlFeeds([htmlFeed('mensa', '/mensa', '340')], { '/mensa': html });
+
+    const tabs = await screen.findByTestId('feed-tabs-mensa');
+    expect(tabs).toBeInTheDocument();
+    // today selected by default
+    expect(screen.getByTestId(`feed-tab-mensa-${localToday()}`)).toHaveAttribute('aria-selected', 'true');
+    const todayCount = screen.getAllByTestId(/^json-item-mensa-/).length;
+    expect(todayCount).toBeGreaterThan(0);
+
+    // switch to tomorrow
+    fireEvent.click(screen.getByTestId(`feed-tab-mensa-${localTomorrow()}`));
+    expect(screen.getByTestId(`feed-tab-mensa-${localTomorrow()}`)).toHaveAttribute('aria-selected', 'true');
+    // items re-render for the selected day (content may differ, count must be stable/non-empty)
+    expect(screen.getAllByTestId(/^json-item-mensa-/).length).toBeGreaterThan(0);
   });
 });
 
@@ -407,5 +434,50 @@ describe('NewsFeeds kalender date badges', () => {
     expect(link).toHaveAttribute('target', '_blank');
     expect(link).toHaveAttribute('rel', 'noopener noreferrer');
     expect(link).toHaveAttribute('href', 'https://www.example.com/de/ub/aktuelles/termine/1');
+  });
+});
+
+/** Tagesschau RSS: <link> carries the real article URL as text, <guid> is a UUID. */
+const TAGESSCHAU_RSS = `<?xml version="1.0" encoding="utf-8"?>
+<rss version="2.0">
+  <channel>
+    <title>Tagesschau</title>
+    <item>
+      <title>Ministerpräsidentenwahl in Sachsen-Anhalt</title>
+      <link>https://www.tagesschau.de/inland/regional/sachsenanhalt/ministerpraesidentenwahl-sachsen-anhalt-liveblog-100.html</link>
+      <guid>2734621f-f8ae-431b-a5e6-fe59441c6b5a</guid>
+      <pubDate>Tue, 20 Oct 2026 12:00:00 +0200</pubDate>
+    </item>
+    <item>
+      <title>Suche nach MH370</title>
+      <link>https://www.tagesschau.de/ausland/asien/mh370-flugzeug-suche-100.html</link>
+      <guid>1ad87004-9818-4ffc-a0c0-244ef427c753</guid>
+    </item>
+  </channel>
+</rss>`;
+
+describe('NewsFeeds RSS link resolution', () => {
+  beforeEach(async () => {
+    await i18n.changeLanguage('de');
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it('uses the RSS <link> text, never the guid UUID', async () => {
+    renderFeeds([feed('tagesschau', '/tagesschau')], { '/tagesschau': TAGESSCHAU_RSS });
+
+    const link = (await screen.findByText('Ministerpräsidentenwahl in Sachsen-Anhalt')).closest('a');
+    expect(link).toHaveAttribute(
+      'href',
+      'https://www.tagesschau.de/inland/regional/sachsenanhalt/ministerpraesidentenwahl-sachsen-anhalt-liveblog-100.html',
+    );
+    expect(link).toHaveAttribute('target', '_blank');
+
+    const second = (await screen.findByText('Suche nach MH370')).closest('a');
+    expect(second).toHaveAttribute('href', 'https://www.tagesschau.de/ausland/asien/mh370-flugzeug-suche-100.html');
+    expect(second).not.toHaveAttribute('href', '1ad87004-9818-4ffc-a0c0-244ef427c753');
   });
 });

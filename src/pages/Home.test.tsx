@@ -37,35 +37,34 @@ describe('Home (portal)', () => {
     // Signed out: no service tiles and no account link anywhere.
     expect(screen.queryByTestId('section-dienste')).not.toBeInTheDocument();
     expect(document.querySelectorAll('a[href*="account"]').length).toBe(0);
-    // Öffentliche Landing zeigt jetzt die 3D-Ansicht als Default (Wunsch
-    // 2026-12-04: "3d ansicht und lageplan auch ohne anmeldung"). Galerie ist
-    // über den Umschalter (?view=gallery) erreichbar, der Raumplan über
-    // ?view=indoor als iframe — beides ohne WebGL-Pflicht.
+    // Öffentliche Landing zeigt jetzt die Kunstgalerie als Default (Wunsch
+    // 2026-12-14: "?view=gallery zum default, nicht die 3d-ansicht"). Die 3D-
+    // Szene bleibt über den Umschalter (?view=workplace) erreichbar, der
+    // Raumplan über ?view=indoor als iframe — beides ohne WebGL-Pflicht.
+    expect(screen.getByTestId('art-gallery')).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('view-3d'));
     expect(screen.getByTestId('overview-3d')).toBeInTheDocument();
     fireEvent.click(screen.getByTestId('view-gallery'));
-    expect(screen.getByTestId('art-gallery')).toBeInTheDocument();
     expect(screen.getByAltText(/Projektübersicht/).getAttribute('src')).toBe('/brand/landing-overview.svg');
     fireEvent.click(screen.getByTestId('view-indoor'));
     const frame = screen.getByTestId('indoor-map-frame') as HTMLIFrameElement;
     expect(frame.getAttribute('src')).toContain('informatik.example.com/indoor');
   });
 
-  it('shows the 3D scene as public default with gallery/indoor switchable', async () => {
-    // Die three.js-Szene ist von der öffentlichen Startseite entfernt: anonyme
-    // Besucher sehen statt des interaktiven 3D-Teasers die Kunstgalerie (ohne
-    // WebGL-Fallback) — die Kachel-Ansicht ist die Default-Ansicht des
-    // (eingeloggten) Portals, die Sign-out-Landing bleibt ohne Dienste
-    // (Galerie + Widgets + Login-CTA).
+  it('shows the gallery as public default with 3D/indoor switchable', async () => {
+    // Anonyme Besucher sehen die Kunstgalerie als Landing-Default (2026-12-14)
+    // — die Kachel-Ansicht ist die Default-Ansicht des (eingeloggten) Portals,
+    // die Sign-out-Landing bleibt ohne Dienste (Galerie + Widgets + Login-CTA).
     renderHome();
     await waitFor(() => expect(screen.getByTestId('widgets-row')).toBeInTheDocument());
-    expect(screen.getByTestId('overview-3d')).toBeInTheDocument();
+    expect(screen.getByTestId('art-gallery')).toBeInTheDocument();
     expect(screen.queryByTestId('service-search')).not.toBeInTheDocument();
     expect(screen.queryByTestId('section-dienste')).not.toBeInTheDocument();
-    // Anonyme Landing hat den 3D/Raumplan/Galerie-Umschalter, aber keinen
-    // Kacheln-Button (die Kachel-Ansicht ist dem eingeloggten Portal vorbehalten).
+    // Der Galerie-Default ist per Umschalter verlassbar (3D/Raumplan), aber
+    // ohne Anmeldung gibt es keinen Kacheln-Button.
     expect(screen.getByTestId('view-toggle')).toBeInTheDocument();
     expect(screen.queryByTestId('view-tiles')).not.toBeInTheDocument();
-    expect(screen.getByTestId('view-3d')).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByTestId('view-gallery')).toHaveAttribute('aria-pressed', 'true');
   });
 
   it('renders no 3D while the auth probe is pending (no flicker)', async () => {
@@ -135,10 +134,11 @@ describe('Home (portal)', () => {
   });
 
   it('keeps the anonymous landing page free of decision nav and landscape', async () => {
-    // Öffentliche Landing: 3D-Default (Galerie umschaltbar), keine
+    // Öffentliche Landing: Galerie-Default (3D/Raumplan umschaltbar), keine
     // Entscheiderebene-Navigation und keine eingebettete 2D-Landscape.
     renderHome();
-    await waitFor(() => expect(screen.getByTestId('overview-3d')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByTestId('art-gallery')).toBeInTheDocument());
+    expect(screen.queryByTestId('overview-3d')).not.toBeInTheDocument();
     expect(screen.queryByTestId('decision-nav')).not.toBeInTheDocument();
     expect(screen.queryByTestId('home-landscape')).not.toBeInTheDocument();
     expect(screen.queryByTestId('landscape-overview')).not.toBeInTheDocument();
@@ -226,6 +226,49 @@ describe('Home (portal)', () => {
     }
   });
 
+  it('renders the configured AI-tools section as the first row', async () => {
+    // Showcase-Anordnung (Kunde 2026-12-14: "ai tools in the first row" +
+    // "add showcases via hip models"): wenn die Deployment-Config eine eigene
+    // KI-Section (KI-Werkzeuge) als erste Section deklariert, steht sie in
+    // der ERSTEN Zeile der Sections-Reihe; die HiP-Gateway-Modelle
+    // (hip-glm-53-flash, hip-qwen4-35b, hip-kolibri-1) werden als
+    // Modell-Showcases in den Service-Beschreibungen ausgewiesen.
+    const { loadConfig, getConfig } = await import('../config');
+    await loadConfig();
+    const cur = getConfig();
+    try {
+      (cur as unknown as Record<string, unknown>).layout = {
+        sections: [
+          { id: 'ki', title: 'ui.sectionAi', icon: '🤖', services: ['open-webui'] },
+          { id: 'dienste', title: 'ui.sectionServices', services: ['sogo'] },
+        ],
+      };
+      vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true }) as Response));
+      window.history.replaceState(null, '', '/');
+      renderHome();
+      await waitFor(() => expect(screen.getByTestId('section-ki')).toBeInTheDocument());
+      const row = screen.getByTestId('sections-row');
+      // Erste Zeile = erste Section = die KI-Werkzeuge.
+      expect(row.firstElementChild).toBe(screen.getByTestId('section-ki'));
+      expect(screen.getByTestId('service-tile-open-webui')).toBeInTheDocument();
+    } finally {
+      delete (cur as unknown as Record<string, unknown>).layout;
+    }
+  });
+
+  it('describes the AI chat briefly, referencing the HiP models', async () => {
+    // Beschreibung gekürzt (2026-12-14): keine Alias-Aufzählung mehr — der
+    // kurze Text nennt nur "drei HiP-Modelle zum direkten Vergleich". Die
+    // konkreten Aliase stehen im LiteLLM-Gateway, nicht in der Kachel.
+    const { DEFAULT_CONFIG } = await import('../config');
+    const owui = DEFAULT_CONFIG.services.find((s) => s.id === 'open-webui');
+    expect(owui).toBeDefined();
+    await i18n.changeLanguage('de');
+    const desc = i18n.t('services.open-webui.description') as string;
+    expect(desc).toContain('HiP');
+    expect(desc.length).toBeLessThan(120);
+  });
+
   describe('dark mode', () => {
     beforeEach(() => {
       // Tooling clears localStorage; also reset the class the hook manages.
@@ -307,6 +350,11 @@ describe('Home (portal)', () => {
       // Tiles appear only after the auth probe resolves (signed-in stub).
       await waitFor(() => expect(screen.getByTestId('section-dienste')).toBeInTheDocument());
       expect(screen.getByTestId('section-universitaet')).toBeInTheDocument();
+      // Sections stapeln vertikal in konfigurierter Reihenfolge (2026-12-14:
+      // "die KI-Werkzeuge sollen nicht neben, sondern über den Diensten").
+      const row = screen.getByTestId('sections-row');
+      expect(row.className).toContain('flex-col');
+      expect(row.firstElementChild).toBe(screen.getByTestId('section-dienste'));
       // Die platzierten Katalog-Dienste erscheinen als Kacheln (launchUrl aus
       // dem Katalog — Section-Platzierung und Katalog greifen ineinander).
       const dienste = screen.getByTestId('section-dienste');

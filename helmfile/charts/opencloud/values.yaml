@@ -115,6 +115,23 @@ graph:
 config:
   enabled: true
 
+# =========================================================================
+# COLLABORATION / WOPI app provider (World-Office docserver)
+# =========================================================================
+# When enabled, OpenCloud's collaboration service is configured to reach the
+# WOPI app provider at `app.addr` (the World-Office docserver ingress), the
+# WOPI host port 9300 is exposed on the Service, and COLLABORATION_WOPI_SECRET
+# is set from the shared oc-jwt-secret. See docs/world-office-integration.md.
+collaboration:
+  enabled: false
+  app:
+    addr: ""
+    name: "WorldOffice"
+    product: "WorldOffice"
+    description: "World Office Document Server"
+    proofDisable: true
+  servicePort: 9300
+
 serviceAccount:
   create: true
   annotations: {}
@@ -133,16 +150,19 @@ resources:
     cpu: 1000m
     memory: 1Gi
 
-  # =========================================================================
-  # MONITORING (ServiceMonitor for Prometheus)
-  # =========================================================================
-  monitoring:
-    enabled: false
-    interval: 30s
-    path: /health
-    port: http
-    labels:
-      release: kube-prometheus-stack
+# =========================================================================
+# MONITORING (ServiceMonitor for Prometheus)
+# =========================================================================
+# NOTE: this block was previously (brokenly) nested under `resources:` while
+# servicemonitor.yaml read `.Values.opencloud.monitoring` — neither path ever
+# matched. Top-level `monitoring` is now the single source.
+monitoring:
+  enabled: false
+  interval: 30s
+  path: /health
+  port: http
+  labels:
+    release: kube-prometheus-stack
 
 # =========================================================================
 # NOTIFICATIONS (email via SMTP)

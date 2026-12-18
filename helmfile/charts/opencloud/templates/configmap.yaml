@@ -52,8 +52,19 @@ data:
     collaboration:
       wopi:
         secret: "override-via-env"
+{{- if .Values.collaboration.enabled }}
+      grpc_addr: 0.0.0.0:9301
+      http_addr: 0.0.0.0:9300
+{{- end }}
       app:
         insecure: true
+{{- if .Values.collaboration.enabled }}
+        addr: {{ .Values.collaboration.app.addr | quote }}
+        name: {{ .Values.collaboration.app.name | quote }}
+        product: {{ .Values.collaboration.app.product | quote }}
+        description: {{ .Values.collaboration.app.description | quote }}
+        proof_disable: {{ .Values.collaboration.app.proofDisable }}
+{{- end }}
     proxy:
       oidc:
         insecure: true
