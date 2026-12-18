@@ -18,6 +18,9 @@ function renderHome() {
 
 describe('Home (portal)', () => {
   beforeEach(async () => {
+    // Filter-Contract-Zustand lebt in der URL (?view=...) und überlebt sonst
+    // zwischen den Tests (jsdom teilt die History) — hier sauber zurücksetzen.
+    window.history.replaceState(null, '', '/');
     await i18n.changeLanguage('en');
     localStorage.clear();
     // Header probes /oauth2/auth: 401 => signed out => “Anmelden” shown by
@@ -58,8 +61,11 @@ describe('Home (portal)', () => {
     expect(screen.getByTestId('overview-3d')).toBeInTheDocument();
     expect(screen.queryByTestId('service-search')).not.toBeInTheDocument();
     expect(screen.queryByTestId('section-dienste')).not.toBeInTheDocument();
-    // Kein Kacheln/3D-Toggle für anonyme Besucher:innen.
-    expect(screen.queryByTestId('view-toggle')).not.toBeInTheDocument();
+    // Anonyme Landing hat den 3D/Raumplan/Galerie-Umschalter, aber keinen
+    // Kacheln-Button (die Kachel-Ansicht ist dem eingeloggten Portal vorbehalten).
+    expect(screen.getByTestId('view-toggle')).toBeInTheDocument();
+    expect(screen.queryByTestId('view-tiles')).not.toBeInTheDocument();
+    expect(screen.getByTestId('view-3d')).toHaveAttribute('aria-pressed', 'true');
   });
 
   it('renders no 3D while the auth probe is pending (no flicker)', async () => {
@@ -133,7 +139,6 @@ describe('Home (portal)', () => {
     // Entscheiderebene-Navigation und keine eingebettete 2D-Landscape.
     renderHome();
     await waitFor(() => expect(screen.getByTestId('overview-3d')).toBeInTheDocument());
-    expect(screen.queryByTestId('overview-3d')).not.toBeInTheDocument();
     expect(screen.queryByTestId('decision-nav')).not.toBeInTheDocument();
     expect(screen.queryByTestId('home-landscape')).not.toBeInTheDocument();
     expect(screen.queryByTestId('landscape-overview')).not.toBeInTheDocument();
