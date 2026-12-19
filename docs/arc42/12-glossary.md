@@ -7,7 +7,7 @@ SPDX-License-Identifier: Apache-2.0
 
 | Term | Definition |
 |------|------------|
-| **openEduSuite** | Open-source digital-sovereign education workspace (based on openDesk/ZenDiS) |
+| **openEduSuite** | Open-source digital-sovereign education workspace (independent project) |
 | **Portal** | The configurable single-page service dashboard in this repo (`src/`) |
 | **Tile / ServiceCard** | A portal card presenting one service with icon, localized name/description and launch link |
 | **SSO** | Single sign-on; delegated to oauth2-proxy + identity provider |

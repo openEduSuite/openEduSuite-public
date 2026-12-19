@@ -11,8 +11,7 @@ The public openEduSuite distribution makes a **digital-sovereign education
 workspace** available as open source: a lightweight, deployment-agnostic
 **service portal** plus the **deployment artifacts** (helmfile trees, local
 Helm charts, GitOps wrappers) an institution needs to run its own openEduSuite
-services. It is based on [openDesk](https://github.com/Bundesdruckerei/opendesk)
-from ZenDiS.
+services. It is an independent, self-contained project.
 
 The distribution is **sanitized by design**: it ships placeholders
 (`example.org`, `CHANGEME`) instead of the operator-specific configuration the
